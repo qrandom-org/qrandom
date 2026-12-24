@@ -9,6 +9,13 @@ Everything you need to use the [QRandom](https://www.qrandom.org) API from your 
 
 Every result comes with a **proof**: a public record of the request and the random bytes it used. Anyone can check a proof on their own machine, without trusting the service that issued it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/img/how-it-works-dark.svg">
+  <img src=".github/img/how-it-works-light.svg" alt="How a QRandom result is made and checked: photons at a mirror give random bits, the fingerprint of each block is published before use, your result uses the next unused bytes and gets a proof, and anyone can check the proof once the block is published." width="100%">
+</picture>
+
+The [quantum page](https://www.qrandom.org/quantum/) shows the live stream and the tests run on it.
+
 ## What is in this repository
 
 | | |
