@@ -4,5 +4,5 @@ from .client import Draw, QRandom, QRandomError
 from .engine import ENGINE_VERSION
 from .verify import Check, Report, fetch_proof, shape, verify
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = ["QRandom", "QRandomError", "Draw", "verify", "fetch_proof", "shape", "Report", "Check", "ENGINE_VERSION"]

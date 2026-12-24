@@ -78,6 +78,14 @@ const report = await verify('https://www.qrandom.org/r/HGMYGWR76R7L');
 
 The checks run on your machine. The mapping code that turns bytes into results is in [engine.js](https://github.com/qrandom-org/qrandom/blob/main/js/src/engine.js), about 80 lines, and can be imported on its own from `qrandom-org/engine`.
 
+## From the command line
+
+```
+npx qrandom-org verify HGMYGWR76R7L
+```
+
+`npx` runs it without installing anything. It prints the report above and exits with 0 when every check passed, 1 when one failed and 2 when the random data is not public yet. Add `--json` for a machine-readable report, or use `proof` in place of `verify` to print the proof record. No API key is needed.
+
 ## Errors
 
 A refused request rejects with `QRandomError`. `e.status` is the HTTP status (`401` for a bad key, `400` for a bad request, `429` when the daily limit is reached) and `0` when the service could not be reached.
@@ -88,5 +96,7 @@ A refused request rejects with `QRandomError`. `e.status` is the HTTP status (`4
 - Entries may contain commas and bars. They may not contain line breaks.
 
 Full API documentation: https://www.qrandom.org/developers/
+
+How proofs work, in full: [SPEC.md](https://github.com/qrandom-org/qrandom/blob/main/SPEC.md)
 
 MIT license.

@@ -1,0 +1,1415 @@
+openapi: 3.0.3
+info:
+  title: QRandom API
+  version: 1.0.0
+  description: 'Random numbers, dice, cards, picks, shuffles, strings and UUIDs drawn from a quantum random number
+    generator. Every draw comes with a public proof that anyone can check.
+
+
+    A free key allows 1,000 requests a day for each account. Get one at https://www.qrandom.org/account/ (API keys
+    tab).'
+  contact:
+    name: QRandom
+    url: https://www.qrandom.org/developers/
+    email: info@qrandom.org
+  termsOfService: https://www.qrandom.org/terms/
+externalDocs:
+  description: API documentation
+  url: https://www.qrandom.org/developers/
+servers:
+- url: https://www.qrandom.org
+security:
+- ApiKeyHeader: []
+- BearerAuth: []
+- ApiKeyQuery: []
+tags:
+- name: Draws
+  description: Results with a public proof.
+- name: Private
+  description: Bytes for secrets, with no proof.
+- name: Proofs
+  description: Reading a proof.
+- name: Account
+  description: Your allowance.
+paths:
+  /api/v1/integers:
+    get:
+      operationId: integers
+      summary: Whole numbers in a range
+      description: Whole numbers from min to max, both included.
+      tags:
+      - Draws
+      parameters:
+      - name: min
+        in: query
+        required: true
+        description: The lowest number allowed.
+        schema:
+          type: integer
+      - name: max
+        in: query
+        required: true
+        description: The highest number allowed.
+        schema:
+          type: integer
+      - name: count
+        in: query
+        required: false
+        description: How many numbers, 1 to 10,000.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          default: 1
+      - name: unique
+        in: query
+        required: false
+        description: true means no number repeats.
+        schema:
+          type: boolean
+          default: false
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: integer
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - 42
+                - 7
+                - 93
+                - 18
+                - 61
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/dice:
+    get:
+      operationId: dice
+      summary: Roll dice
+      description: Dice in the usual notation.
+      tags:
+      - Draws
+      parameters:
+      - name: roll
+        in: query
+        required: false
+        description: Dice notation such as 2d6 or 1d20+2d6. Up to 20 groups and 1,000 dice.
+        schema:
+          type: string
+          default: 1d6
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: object
+                    properties:
+                      rolls:
+                        type: array
+                        items:
+                          type: array
+                          items:
+                            type: integer
+                      total:
+                        type: integer
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                  rolls:
+                  - - 3
+                    - 5
+                  total: 8
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/coin:
+    get:
+      operationId: coin
+      summary: Flip coins
+      description: Coin flips.
+      tags:
+      - Draws
+      parameters:
+      - name: count
+        in: query
+        required: false
+        description: How many flips, 1 to 10,000.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          default: 1
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                      - heads
+                      - tails
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - heads
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/pick:
+    get:
+      operationId: pick
+      summary: Pick from a list
+      description: Pick entries from your list. Write an entry as Ann*3 to give it three chances.
+      tags:
+      - Draws
+      parameters:
+      - name: items
+        in: query
+        required: true
+        description: The list, separated by commas. Use | between entries when an entry has a comma, or line breaks
+          when entries have both. 1 to 1,000 entries, each up to 120 characters.
+        schema:
+          type: string
+      - name: count
+        in: query
+        required: false
+        description: How many to pick.
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: unique
+        in: query
+        required: false
+        description: true means no entry is picked twice.
+        schema:
+          type: boolean
+          default: true
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: string
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - Chloe
+                - Ann
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/shuffle:
+    get:
+      operationId: shuffle
+      summary: Shuffle a list
+      description: The whole list in random order.
+      tags:
+      - Draws
+      parameters:
+      - name: items
+        in: query
+        required: true
+        description: The list, separated by commas. Use | between entries when an entry has a comma, or line breaks
+          when entries have both. 1 to 1,000 entries, each up to 120 characters.
+        schema:
+          type: string
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: string
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - Ben
+                - Diego
+                - Ann
+                - Chloe
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/strings:
+    get:
+      operationId: strings
+      summary: Random strings
+      description: 'Random text. These results are public: do not use them as passwords or tokens.'
+      tags:
+      - Draws
+      parameters:
+      - name: length
+        in: query
+        required: false
+        description: Characters per string, 1 to 64.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 64
+          default: 16
+      - name: count
+        in: query
+        required: false
+        description: How many strings. count times length is at most 10,000.
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: chars
+        in: query
+        required: false
+        description: Your own set of 2 to 128 different characters. When given, the three switches below are ignored.
+        schema:
+          type: string
+      - name: digits
+        in: query
+        required: false
+        description: Include 0 to 9.
+        schema:
+          type: boolean
+          default: true
+      - name: upper
+        in: query
+        required: false
+        description: Include A to Z.
+        schema:
+          type: boolean
+          default: true
+      - name: lower
+        in: query
+        required: false
+        description: Include a to z.
+        schema:
+          type: boolean
+          default: true
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: string
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - q7ZpL2mXa9RtB4vK
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/uuids:
+    get:
+      operationId: uuids
+      summary: Version 4 UUIDs
+      description: Version 4 UUIDs. These results are public.
+      tags:
+      - Draws
+      parameters:
+      - name: count
+        in: query
+        required: false
+        description: How many, 1 to 100.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 1
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - a8221889-e6ee-47dd-9509-6a5c501110ad
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/decimals:
+    get:
+      operationId: decimals
+      summary: Decimal fractions
+      description: Numbers from 0 up to, but not including, 1.
+      tags:
+      - Draws
+      parameters:
+      - name: count
+        in: query
+        required: false
+        description: How many, 1 to 10,000.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          default: 1
+      - name: places
+        in: query
+        required: false
+        description: Decimal places, 1 to 14.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 14
+          default: 6
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: number
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - 0.384182
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/bytes:
+    get:
+      operationId: bytes
+      summary: Public random bytes
+      description: 'Random bytes as text. They are published in the proof: for secrets use private-bytes.'
+      tags:
+      - Draws
+      parameters:
+      - name: count
+        in: query
+        required: false
+        description: How many bytes, 1 to 1,024.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1024
+          default: 32
+      - name: format
+        in: query
+        required: false
+        description: hex or base64.
+        schema:
+          type: string
+          enum:
+          - hex
+          - base64
+          default: hex
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: string
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result: 2016d46d1cce24656caa85c2e7d3b76a
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/teams:
+    get:
+      operationId: teams
+      summary: Split a list into teams
+      description: Shuffle the list and deal it into teams. Give either teams or size, not both.
+      tags:
+      - Draws
+      parameters:
+      - name: items
+        in: query
+        required: true
+        description: The list, separated by commas. Use | between entries when an entry has a comma, or line breaks
+          when entries have both. 1 to 1,000 entries, each up to 120 characters.
+        schema:
+          type: string
+      - name: teams
+        in: query
+        required: false
+        description: How many teams.
+        schema:
+          type: integer
+          minimum: 1
+      - name: size
+        in: query
+        required: false
+        description: People per team.
+        schema:
+          type: integer
+          minimum: 1
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: object
+                    properties:
+                      teams:
+                        type: array
+                        items:
+                          type: array
+                          items:
+                            type: string
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                  teams:
+                  - - Ann
+                    - Diego
+                  - - Chloe
+                    - Ben
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/cards:
+    get:
+      operationId: cards
+      summary: Draw playing cards
+      description: Cards drawn without replacement, written like QH and 10S.
+      tags:
+      - Draws
+      parameters:
+      - name: count
+        in: query
+        required: false
+        description: How many cards, up to the cards in the shoe.
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - name: decks
+        in: query
+        required: false
+        description: Decks in the shoe, 1 to 8.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 8
+          default: 1
+      - name: jokers
+        in: query
+        required: false
+        description: Add two jokers per deck.
+        schema:
+          type: boolean
+          default: false
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: string
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - QH
+                - 10S
+                - 3D
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/sets:
+    get:
+      operationId: sets
+      summary: Sets of numbers
+      description: Several sets of numbers with no repeats inside a set, such as lottery lines.
+      tags:
+      - Draws
+      parameters:
+      - name: min
+        in: query
+        required: true
+        description: The lowest number allowed.
+        schema:
+          type: integer
+      - name: max
+        in: query
+        required: true
+        description: The highest number allowed.
+        schema:
+          type: integer
+      - name: pick
+        in: query
+        required: true
+        description: Numbers per set.
+        schema:
+          type: integer
+          minimum: 1
+      - name: sets
+        in: query
+        required: false
+        description: How many sets, 1 to 1,000.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 1
+      - name: sort
+        in: query
+        required: false
+        description: Sort each set ascending.
+        schema:
+          type: boolean
+          default: false
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: array
+                      items:
+                        type: integer
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - - 4
+                  - 8
+                  - 15
+                  - 24
+                  - 45
+                  - 46
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/private-bytes:
+    get:
+      operationId: privateBytes
+      summary: Private bytes for secrets
+      tags:
+      - Private
+      description: Bytes from a separate stream that is never stored, logged or published. There is no proof. Mix
+        them with randomness from your own machine before using them as a key.
+      parameters:
+      - name: count
+        in: query
+        required: false
+        description: How many bytes, 1 to 1,024.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1024
+          default: 32
+      - name: format
+        in: query
+        required: false
+        description: hex or base64.
+        schema:
+          type: string
+          enum:
+          - hex
+          - base64
+          default: hex
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The bytes. The answer must not be cached.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  result:
+                    type: string
+                  source:
+                    type: string
+                  time:
+                    type: string
+                    format: date-time
+                  private:
+                    type: boolean
+                  proof:
+                    nullable: true
+                    type: object
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/usage:
+    get:
+      operationId: usage
+      summary: Today's allowance
+      tags:
+      - Account
+      description: How much of today's allowance is left. This call is not counted.
+      responses:
+        '200':
+          description: The day's numbers. The day runs on UTC time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Usage'
+        '401':
+          $ref: '#/components/responses/BadKey'
+  /api/proof:
+    get:
+      operationId: proof
+      summary: Read a proof
+      tags:
+      - Proofs
+      security: []
+      description: 'The full record of a draw: the request, the result, the bytes used and where they sit in the
+        published stream. Needs no key and is not counted. See SPEC.md in this repository for how to check one.'
+      parameters:
+      - name: id
+        in: query
+        required: true
+        description: The proof id from an earlier answer.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The proof.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Proof'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No such proof, or it is past its keep time.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    ApiKeyHeader:
+      type: apiKey
+      in: header
+      name: x-api-key
+    BearerAuth:
+      type: http
+      scheme: bearer
+    ApiKeyQuery:
+      type: apiKey
+      in: query
+      name: key
+      description: 'For tools that cannot set headers, such as a spreadsheet formula. Prefer a header: addresses
+        end up in logs.'
+  headers:
+    Limit:
+      description: Requests allowed per day.
+      schema:
+        type: integer
+    Remaining:
+      description: Requests left today.
+      schema:
+        type: integer
+  responses:
+    BadRequest:
+      description: A parameter is missing or out of range. The message says which.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: max must be at least min
+    BadKey:
+      description: The key is missing or not valid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: That API key is not valid. Check it, or make a new one in your account.
+    LimitReached:
+      description: The day's allowance is used up. It resets at 00:00 UTC.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Daily limit reached (1,000 requests). It resets at 00:00 UTC.
+    Unavailable:
+      description: Draws are paused or the pool is empty. Try again shortly.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: quantum pool is empty, please try again shortly
+  schemas:
+    Error:
+      type: object
+      required:
+      - error
+      properties:
+        error:
+          type: string
+    ProofLink:
+      type: object
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          format: uri
+          description: A page anyone can open to check the result.
+        json:
+          type: string
+          format: uri
+          description: The proof as JSON.
+    Usage:
+      type: object
+      properties:
+        limit:
+          type: integer
+        used:
+          type: integer
+        left:
+          type: integer
+        day:
+          type: string
+          format: date
+        resets:
+          type: string
+          example: 00:00 UTC
+    Proof:
+      type: object
+      properties:
+        id:
+          type: string
+        v:
+          type: integer
+        engine:
+          type: string
+          example: qr-engine/1
+        time:
+          type: string
+          format: date-time
+        tool:
+          type: string
+        source:
+          type: string
+        spec:
+          type: object
+          description: The request in the mapping engine's form.
+        labels:
+          type: array
+          nullable: true
+          items:
+            type: string
+        ctx:
+          type: object
+          nullable: true
+        result:
+          description: 'The raw result: numbers and indexes.'
+        bytes_hex:
+          type: string
+        bytes_sha256:
+          type: string
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              seq:
+                type: integer
+              offset:
+                type: integer
+              length:
+                type: integer
+              batch:
+                type: string
+              block_sha256:
+                type: string
+        keep_days:
+          type: integer

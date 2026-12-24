@@ -88,7 +88,10 @@ def _get(url, timeout):
 def fetch_proof(proof_id, base_url=SITE, timeout=30):
     """Download a proof by its id. Needs no API key."""
     pid = str(proof_id).strip().rstrip("/").split("/")[-1].upper()
-    return json.loads(_get("%s/api/proof?id=%s" % (base_url.rstrip("/"), pid), timeout))
+    try:
+        return json.loads(_get("%s/api/proof?id=%s" % (base_url.rstrip("/"), pid), timeout))
+    except urllib.error.HTTPError as e:
+        raise LookupError("proof %s: the site answered %s" % (pid, e.code)) from None
 
 
 def _when(text):

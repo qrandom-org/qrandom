@@ -1,21 +1,50 @@
 {
   "name": "qrandom-org",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Official JavaScript client for QRandom: quantum random numbers with proofs anyone can check",
   "type": "module",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
   "exports": {
-    ".": { "types": "./src/index.d.ts", "default": "./src/index.js" },
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
     "./engine": "./src/engine.js"
   },
-  "files": ["src", "README.md", "LICENSE"],
-  "engines": { "node": ">=18" },
-  "scripts": { "test": "node --test" },
-  "keywords": ["random", "quantum", "qrng", "random-number-generator", "verifiable", "dice", "uuid"],
+  "bin": {
+    "qrandom-org": "bin/qrandom-org.js"
+  },
+  "files": [
+    "src",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "random",
+    "quantum",
+    "qrng",
+    "random-number-generator",
+    "verifiable",
+    "dice",
+    "uuid"
+  ],
   "homepage": "https://www.qrandom.org/developers/",
-  "repository": { "type": "git", "url": "git+https://github.com/qrandom-org/qrandom.git", "directory": "js" },
-  "bugs": { "url": "https://github.com/qrandom-org/qrandom/issues" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qrandom-org/qrandom.git",
+    "directory": "js"
+  },
+  "bugs": {
+    "url": "https://github.com/qrandom-org/qrandom/issues"
+  },
   "author": "QRandom <info@qrandom.org> (https://www.qrandom.org)",
   "license": "MIT",
   "sideEffects": false
