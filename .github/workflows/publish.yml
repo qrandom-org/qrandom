@@ -1,0 +1,54 @@
+# Publishes both packages when a GitHub release is published. No tokens: PyPI and npm each
+# trust this workflow file in this repository (trusted publishing).
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Test
+        working-directory: python
+        run: PYTHONPATH=src python -W error -m unittest discover -s tests
+      - name: Build
+        run: |
+          python -m pip install --upgrade build
+          python -m build python
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist
+
+  npm:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Use a current npm
+        run: npm install -g npm@latest
+      - name: Test
+        working-directory: js
+        run: node --test
+      # Staged: the upload waits on npmjs.com until a maintainer approves it there.
+      - name: Publish to npm
+        working-directory: js
+        run: npm stage publish
