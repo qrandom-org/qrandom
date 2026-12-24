@@ -1,19 +1,27 @@
-# QRandom client libraries
+# QRandom for developers
 
 [![Tests](https://github.com/qrandom-org/qrandom/actions/workflows/test.yml/badge.svg)](https://github.com/qrandom-org/qrandom/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/qrandom-org)](https://pypi.org/project/qrandom-org/)
 [![npm](https://img.shields.io/npm/v/qrandom-org)](https://www.npmjs.com/package/qrandom-org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Official clients for the [QRandom](https://www.qrandom.org) developer API: random numbers, dice, cards, picks, shuffles, strings and UUIDs drawn from a quantum random number generator.
+Everything you need to use the [QRandom](https://www.qrandom.org) API from your own code: random numbers, dice, cards, picks, shuffles, strings and UUIDs drawn from a quantum random number generator.
 
-Every result comes with a **proof**: a public record of the request and the random bytes it used. Both libraries can check a proof on your own machine, without trusting the service that issued it.
+Every result comes with a **proof**: a public record of the request and the random bytes it used. Anyone can check a proof on their own machine, without trusting the service that issued it.
 
-| Language | Package | Folder |
-|---|---|---|
-| Python 3.8+ | `pip install qrandom-org` | [python](python/) |
-| JavaScript (Node 18+, browsers) | `npm install qrandom-org` | [js](js/) |
+## What is in this repository
 
-Neither package has dependencies.
+| | |
+|---|---|
+| [python](python/) | The official Python library. `pip install qrandom-org`. Python 3.8 or later, no dependencies. |
+| [js](js/) | The official JavaScript library, with types. `npm install qrandom-org`. Node 18 or later and browsers, no dependencies. |
+| [examples](examples/) | Plain HTTP calls in curl, PowerShell, Python, JavaScript, Go, C#, PHP, Ruby, Java and Rust, a Google Sheets formula, and three small programs: a giveaway draw, a classroom picker and a Discord bot. |
+| [openapi.yaml](openapi.yaml) | An OpenAPI 3 description of every endpoint, for generating a client in another language or loading into an API tool. |
+| [SPEC.md](SPEC.md) | The proof record, the rules that turn bytes into results, and the checking steps, written out so a verifier can be built in any language. |
+| [vectors/engine.json](vectors/engine.json) | 200 test cases produced by the code the service runs. Both libraries are tested against them, so they give the same answer for the same bytes. |
+| [CHANGELOG.md](CHANGELOG.md) | What changed in each version. |
+
+Not using Python or JavaScript? The API is plain HTTPS with JSON answers, so start from the [examples](examples/) or the [API documentation](https://www.qrandom.org/developers/), where you can also try each call in the browser.
 
 ## Check a proof in one line
 
@@ -72,21 +80,32 @@ from qrandom_org import verify
 print(verify("HGMYGWR76R7L"))
 ```
 
-## What else is here
+## What the API can do
 
-| | |
+| Call | What you get |
 |---|---|
-| [SPEC.md](SPEC.md) | The proof record, the mapping rules and the checking steps, written out so a verifier can be built in any language. |
-| [vectors/engine.json](vectors/engine.json) | 200 test cases produced by the code the service runs. Both libraries are tested against them, so they give the same answer for the same bytes. |
-| [openapi.yaml](openapi.yaml) | An OpenAPI 3 description of every endpoint, for generating a client in another language. |
-| [examples](examples/) | Plain HTTP calls in eleven languages and tools, and three small programs: a giveaway draw, a classroom picker and a Discord bot. |
-| [CHANGELOG.md](CHANGELOG.md) | What changed in each version. |
+| `integers` | Whole numbers in a range, with or without repeats |
+| `dice` | Dice rolls written the usual way, such as `2d6` or `1d20+2d6` |
+| `coin` | Coin flips |
+| `pick` | One or more items from your list |
+| `shuffle` | Your list in random order |
+| `teams` | Your list split into teams |
+| `cards` | Playing cards from one or more decks |
+| `sets` | Several sets of numbers, with no repeats inside a set |
+| `strings` | Random strings from letters, digits or your own characters |
+| `uuids` | Version 4 UUIDs |
+| `decimals` | Decimal numbers from 0 up to 1 |
+| `bytes` | Raw bytes as hex or base64 |
+
+These results are public: each gets a proof, and the bytes behind it are published later. For secrets there is a separate `private-bytes` call with no proof and nothing kept. A free key allows 1,000 requests a day.
 
 ## Links
 
 - API documentation: https://www.qrandom.org/developers/
 - Where the randomness comes from: https://www.qrandom.org/quantum/
+- Found a bug or want something added: [open an issue](https://github.com/qrandom-org/qrandom/issues)
 - Questions: info@qrandom.org
+- Changes you would like to send: see [CONTRIBUTING.md](CONTRIBUTING.md)
 - Security reports: see [SECURITY.md](SECURITY.md)
 
 MIT license.

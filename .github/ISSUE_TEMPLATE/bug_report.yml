@@ -1,0 +1,29 @@
+name: Bug report
+description: Something in a library, an example or the API files is not working
+labels: [bug]
+body:
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where is the problem?
+      options:
+        - Python library
+        - JavaScript library
+        - An example
+        - OpenAPI file
+        - Proof spec or test cases
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The library version, and your Python or Node version.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected and what came back. Leave your API key out. If a proof is involved, add its id.
+    validations:
+      required: true
