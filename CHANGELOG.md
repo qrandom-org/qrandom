@@ -9,6 +9,7 @@ Both packages share one version number.
 - [openapi.yaml](openapi.yaml): an OpenAPI 3 description of every endpoint.
 - [examples](examples/): plain HTTP calls in eleven languages and tools, and three small programs.
 - Python: `fetch_proof()` raises `LookupError` with a clear message when a proof does not exist.
+- JavaScript: `verify()` now works on Node 18, where it failed in 0.1.0.
 - JavaScript: answers that are not used are read to the end, which releases the connection.
 
 ## 0.1.0

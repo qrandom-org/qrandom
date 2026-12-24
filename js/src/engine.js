@@ -80,7 +80,11 @@ export function hexToBytes(hex) {
   return out;
 }
 
+// Node 18 has Web Crypto but not as a global, so fall back to its module there.
+let subtle = globalThis.crypto && globalThis.crypto.subtle;
+
 export async function sha256Hex(bytes) {
-  const d = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  if (!subtle) subtle = (await import('node:crypto')).webcrypto.subtle;
+  const d = await subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('');
 }
