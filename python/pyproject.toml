@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "qrandom-org"
+version = "0.1.0"
+description = "Official Python client for QRandom: quantum random numbers with proofs anyone can check"
+readme = "README.md"
+requires-python = ">=3.8"
+license = "MIT"
+authors = [{ name = "QRandom", email = "info@qrandom.org" }]
+keywords = ["random", "quantum", "qrng", "random number generator", "verifiable", "dice", "uuid"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Libraries",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://www.qrandom.org"
+Documentation = "https://www.qrandom.org/developers/"
+Source = "https://github.com/qrandom-org/qrandom"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qrandom_org"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE"]
