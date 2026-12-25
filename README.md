@@ -113,7 +113,9 @@ These results are public: each gets a proof, and the bytes behind it are publish
 ## Links
 
 - API documentation: https://www.qrandom.org/developers/
+- How a result is made and checked, step by step: https://www.qrandom.org/how-it-works/
 - Where the randomness comes from: https://www.qrandom.org/quantum/
+- Setting up the connectors for AI assistants and Google Sheets: https://www.qrandom.org/developers/connectors/
 - Found a bug or want something added: [open an issue](https://github.com/qrandom-org/qrandom/issues)
 - Questions: info@qrandom.org
 - Changes you would like to send: see [CONTRIBUTING.md](CONTRIBUTING.md)

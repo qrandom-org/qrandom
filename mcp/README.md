@@ -23,6 +23,8 @@ One file, no dependencies. Needs Node 18 or later and a free API key from your [
 
 3. Restart the assistant and ask it for a random number.
 
+The key can also be given as `QRANDOM_KEY`, the name the Python and JavaScript libraries read.
+
 ## Tools
 
 | Tool | What it does |

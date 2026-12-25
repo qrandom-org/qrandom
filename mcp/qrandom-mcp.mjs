@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // QRandom connector for AI assistants (Model Context Protocol, stdio).
 // It lets an assistant draw real quantum random numbers instead of making them up, and hands back the proof link.
-// Needs Node 18 or later and a free QRandom API key in the QRANDOM_API_KEY environment variable.
+// Needs Node 18 or later and a free QRandom API key in the QRANDOM_API_KEY environment variable
+// (QRANDOM_KEY, the name the libraries use, works too).
 // No dependencies. Get a key at https://www.qrandom.org/account/#api
 import { createInterface } from 'node:readline';
 
 const BASE = process.env.QRANDOM_BASE_URL || 'https://www.qrandom.org';
-const KEY = process.env.QRANDOM_API_KEY || '';
+const KEY = process.env.QRANDOM_API_KEY || process.env.QRANDOM_KEY || '';
 const VERSION = '0.1.0';
 
 const int = (description, extra = {}) => ({ type: 'integer', description, ...extra });

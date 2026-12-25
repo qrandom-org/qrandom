@@ -2,6 +2,14 @@
 
 Both packages share one version number.
 
+## Since 0.2.0
+
+Nothing here changes the packages, so there is no new version.
+
+- [mcp](mcp/): a connector for AI assistants (an MCP server). One file, no dependencies.
+- [sheets](sheets/): a Google Sheets script that adds a QRandom menu to fill cells, shuffle rows and pick winners.
+- [SPEC.md](SPEC.md) and the README: where the outside timestamps for commitments are published (OpenTimestamps proofs, confirmed in the Bitcoin blockchain), and what the site's proof pages check with them.
+
 ## 0.2.0
 
 - A command to check a proof with nothing to set up: `npx qrandom-org verify <id>` and `python -m qrandom_org verify <id>` (also installed as `qrandom-org`). It exits with 0 when every check passed, 1 when one failed and 2 when the random data is not public yet. `proof <id>` prints the proof record.
