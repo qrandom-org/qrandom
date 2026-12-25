@@ -23,6 +23,8 @@ The [quantum page](https://www.qrandom.org/quantum/) shows the live stream and t
 | [python](python/) | The official Python library. `pip install qrandom-org`. Python 3.8 or later, no dependencies. |
 | [js](js/) | The official JavaScript library, with types. `npm install qrandom-org`. Node 18 or later and browsers, no dependencies. |
 | [examples](examples/) | Plain HTTP calls in curl, PowerShell, Python, JavaScript, Go, C#, PHP, Ruby, Java and Rust, a Google Sheets formula, and three small programs: a giveaway draw, a classroom picker and a Discord bot. |
+| [mcp](mcp/) | A connector for AI assistants (an MCP server). Claude and other assistants can draw quantum random numbers with your key and hand back the proof link. One file, no dependencies. |
+| [sheets](sheets/) | A Google Sheets script that adds a QRandom menu: fill cells with random numbers, shuffle rows and pick winners, each with its proof link. |
 | [openapi.yaml](openapi.yaml) | An OpenAPI 3 description of every endpoint, for generating a client in another language or loading into an API tool. |
 | [SPEC.md](SPEC.md) | The proof record, the rules that turn bytes into results, and the checking steps, written out so a verifier can be built in any language. |
 | [vectors/engine.json](vectors/engine.json) | 200 test cases produced by the code the service runs. Both libraries are tested against them, so they give the same answer for the same bytes. |
