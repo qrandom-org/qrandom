@@ -22,6 +22,7 @@ All addresses are under `https://www.qrandom.org`. None needs a key.
 |---|---|
 | A proof | `GET /api/proof?id=<ID>` |
 | A batch's commitment | `GET /data/commit/<batch>.json` |
+| Its outside timestamp | `GET /data/commit/<batch>.ots` |
 | A published block | `GET /data/blocks/<seq, 10 digits, zero padded>.bin` |
 
 A block that is still in use answers 403 or 404. Blocks are published once used up, usually within 20 minutes.
@@ -131,6 +132,8 @@ A proof passes when all of these hold.
 5. **Public data.** For each segment, the published block's SHA-256 equals `block_sha256`, and the bytes from `offset` to `offset + length` of the block equal that segment's part.
 
 If a block is not published yet, step 5 cannot run for it. The proof is then **pending**, not passed: check again later.
+
+**Outside timestamp (optional).** The `time` in a commitment is the service's own. Each commitment file is also timestamped with [OpenTimestamps](https://opentimestamps.org/), which ties the file's SHA-256 to a Bitcoin block. The proof file sits beside the commitment, with `.ots` in place of `.json`. It starts as a calendar server's promise and is replaced by the finished proof a few hours later. A checker that wants a date that does not rest on the service can verify that file against the commitment file with any OpenTimestamps tool, or follow it in a browser on the [commitments page](https://www.qrandom.org/quantum/commitments/). The libraries do not run this check.
 
 A draw that needs no randomness, such as a pick from a list of one, uses no bytes and has no segments. Steps 4 and 5 then have nothing to check.
 
