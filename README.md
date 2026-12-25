@@ -80,7 +80,7 @@ console.log(String(await draw.verify()));
 3. The block of random data those bytes came from had its fingerprint published before the draw ran, so it could not have been chosen afterwards.
 4. The published block holds those bytes at the place the proof says.
 
-The date in step 3 is not only the service's word. Each batch of fingerprints is also timestamped in the Bitcoin blockchain with OpenTimestamps, and the [commitments page](https://www.qrandom.org/quantum/commitments/) follows any batch to its transaction and block. The libraries do not run that check; [SPEC.md](SPEC.md) says where the proof files are.
+The date in step 3 is not only the service's word. Each batch of fingerprints is also timestamped in the Bitcoin blockchain with OpenTimestamps, and the [commitments page](https://www.qrandom.org/quantum/commitments/) follows any batch to its transaction and block. Each proof page on the site also makes that comparison for its own batch. The libraries do not run that check; [SPEC.md](SPEC.md) says where the proof files are.
 
 A block is published once the service has finished using it, usually within 20 minutes. Until then step 4 reports `pending`, and the report as a whole is `pending` instead of `ok`.
 
