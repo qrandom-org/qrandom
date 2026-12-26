@@ -1,6 +1,6 @@
 export const ENGINE_VERSION: string;
 
-export interface Check { name: string; state: 'ok' | 'pending' | 'failed'; detail: string; }
+export interface Check { name: string; state: 'ok' | 'pending' | 'failed' | 'waiting'; detail: string; }
 
 export class Report {
   proofId: string;
@@ -8,6 +8,10 @@ export class Report {
   readonly ok: boolean;
   readonly pending: boolean;
   readonly failed: boolean;
+  /** True when a check (the Bitcoin timestamp) is listed but could not be confirmed yet. It is not counted. */
+  readonly waiting: boolean;
+  /** The checks that decide the state: every check that is not waiting. */
+  readonly counted: Check[];
   readonly state: 'ok' | 'pending' | 'failed';
   toString(): string;
 }
@@ -24,7 +28,16 @@ export interface FetchOptions { baseUrl?: string; fetch?: typeof fetch; }
 
 export function fetchProof(proofId: string, options?: FetchOptions): Promise<Proof>;
 export function shape(proof: Proof): unknown | null;
-export function verify(proof: string | Proof, options?: FetchOptions & { expect?: unknown }): Promise<Report>;
+export interface VerifyOptions extends FetchOptions {
+  expect?: unknown;
+  /** false skips the Bitcoin timestamp check, the only one that contacts a server other than the site. */
+  timestamp?: boolean;
+  /** The Bitcoin block explorer to ask (an Esplora-style API). Default: https://mempool.space */
+  explorer?: string;
+}
+export const EXPLORER: string;
+export function readTimestamp(bytes: Uint8Array | ArrayBuffer): Promise<{ digest: string; bitcoin: { height: number; root: string }[]; pending: string[] }>;
+export function verify(proof: string | Proof, options?: VerifyOptions): Promise<Report>;
 
 export class QRandomError extends Error { status: number; constructor(status: number, message: string); }
 
@@ -64,5 +77,5 @@ export class QRandom {
   privateBytes(options?: { count?: number; format?: ByteFormat }): Promise<Draw<string>>;
   usage(): Promise<Usage>;
   proof(proofId: string): Promise<Proof>;
-  verify(proof: string | Proof, expect?: unknown): Promise<Report>;
+  verify(proof: string | Proof, expect?: unknown, options?: Pick<VerifyOptions, 'timestamp' | 'explorer'>): Promise<Report>;
 }

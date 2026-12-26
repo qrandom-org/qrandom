@@ -5,6 +5,7 @@
 
 verify exits with 0 when every check passed, 1 when one failed and 2 when the random data
 is not public yet (try again in 20 minutes). Neither command needs an API key.
+The Bitcoin timestamp check asks a public block explorer; --no-timestamp skips it.
 """
 import json
 import sys
@@ -12,18 +13,21 @@ import sys
 from . import __version__, fetch_proof, verify
 
 USAGE = """Usage:
-  qrandom-org verify <proof id or link> [--json]   check a proof on this machine
+  qrandom-org verify <proof id or link> [--json] [--no-timestamp]   check a proof on this machine
   qrandom-org proof <proof id or link>             print the proof record as JSON
   qrandom-org --version
 
 verify exits with 0 when every check passed, 1 when one failed,
-and 2 when the random data is not public yet (try again in 20 minutes)."""
+and 2 when the random data is not public yet (try again in 20 minutes).
+The Bitcoin timestamp check asks a public block explorer (mempool.space).
+While it is waiting it is listed but not counted. --no-timestamp skips it."""
 
 
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     as_json = "--json" in args
-    args = [a for a in args if a != "--json"]
+    stamp = "--no-timestamp" not in args
+    args = [a for a in args if a not in ("--json", "--no-timestamp")]
     if args in (["--version"], ["-V"]):
         print("qrandom-org %s" % __version__)
         return 0
@@ -34,7 +38,7 @@ def main(argv=None):
         if args[0] == "proof":
             print(json.dumps(fetch_proof(args[1]), indent=2))
             return 0
-        report = verify(args[1])
+        report = verify(args[1], timestamp=stamp)
     except Exception as e:  # noqa: BLE001
         print("qrandom-org: %s" % e, file=sys.stderr)
         return 1

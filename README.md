@@ -46,6 +46,7 @@ Proof HGMYGWR76R7L: ok
   [ok] rerun: Re-running the draw on the same data gives the same result.
   [ok] locked in: The fingerprint of block 382 was published at 2026-12-21T01:19:54Z, before the draw at 2026-12-23T22:29:35.647Z.
   [ok] public data: The published block 382 holds these bytes at offset 319.
+  [ok] timestamp: The lock-in record of batch 20261221-011954 is in Bitcoin block 981485, mined at 2026-12-24T23:50:10Z.
 ```
 
 With Python: `pip install qrandom-org`, then `python -m qrandom_org verify HGMYGWR76R7L`.
@@ -79,8 +80,11 @@ console.log(String(await draw.verify()));
 2. Re-running the mapping code on those bytes gives the same result. The mapping code is in this repository: [python](python/src/qrandom_org/engine.py), [js](js/src/engine.js).
 3. The block of random data those bytes came from had its fingerprint published before the draw ran, so it could not have been chosen afterwards.
 4. The published block holds those bytes at the place the proof says.
+5. The published fingerprints were timestamped in the Bitcoin blockchain, in a block the tool names.
 
-The date in step 3 is not only the service's word. Each batch of fingerprints is also timestamped in the Bitcoin blockchain with OpenTimestamps, and the [commitments page](https://www.qrandom.org/quantum/commitments/) follows any batch to its transaction and block. Each proof page on the site also makes that comparison for its own batch. The libraries do not run that check; [SPEC.md](SPEC.md) says where the proof files are.
+Step 5 is what makes the date in step 3 more than the service's word. Each batch of fingerprints is timestamped in the Bitcoin blockchain with OpenTimestamps. The tool hashes the batch's published record, follows its timestamp proof and compares the end of it with the header of the Bitcoin block, which it reads from a public block explorer (mempool.space). That is the only step that contacts a server other than qrandom.org; `--no-timestamp` (or `timestamp=False` / `timestamp: false` in code) skips it. The [commitments page](https://www.qrandom.org/quantum/commitments/) follows any batch to its transaction and block, and each proof page on the site makes the same comparison in the browser.
+
+A timestamp reaches Bitcoin a few hours after a batch is committed. Until then, or when the block explorer cannot be reached, step 5 reports `waiting`. A waiting step is listed but not counted: it never changes `ok` into something else.
 
 A block is published once the service has finished using it, usually within 20 minutes. Until then step 4 reports `pending`, and the report as a whole is `pending` instead of `ok`.
 

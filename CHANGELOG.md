@@ -2,9 +2,15 @@
 
 Both packages share one version number.
 
-## Since 0.2.0
+## 0.3.0
 
-Nothing here changes the packages, so there is no new version.
+- `verify()` and the command line run a fifth check, `timestamp`: the batch's published fingerprints against their Bitcoin timestamp (OpenTimestamps), as the site's proof pages do. It reads one block header from a public block explorer (mempool.space by default; `explorer` sets another).
+- A new check state, `waiting`, for a timestamp that has not reached Bitcoin yet or a block explorer that cannot be reached. It is listed but not counted: `ok`, `state` and the exit code are unchanged by it. `Report.waiting` and `Report.counted` say what happened.
+- `timestamp=False` (Python), `timestamp: false` (JavaScript) and `--no-timestamp` skip the check, for use with no third-party requests.
+- `read_timestamp()` / `readTimestamp()` read an OpenTimestamps proof file. No new dependencies.
+- [vectors/timestamp.json](vectors/timestamp.json): one published timestamp proof as a shared test case.
+
+Also since 0.2.0, outside the packages:
 
 - [mcp](mcp/): a connector for AI assistants (an MCP server). One file, no dependencies.
 - [sheets](sheets/): a Google Sheets script that adds a QRandom menu to fill cells, shuffle rows and pick winners.

@@ -187,6 +187,6 @@ class QRandom:
         """Download a proof by id. Works without an API key."""
         return _verify.fetch_proof(proof_id, self.base_url, self.timeout)
 
-    def verify(self, proof, expect=None):
+    def verify(self, proof, expect=None, timestamp=True, explorer=_verify.EXPLORER):
         """Check a proof (an id, a link or the proof itself). See qrandom_org.verify()."""
-        return _verify.verify(proof, self.base_url, self.timeout, expect=expect)
+        return _verify.verify(proof, self.base_url, self.timeout, expect=expect, timestamp=timestamp, explorer=explorer)

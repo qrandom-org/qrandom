@@ -6,23 +6,36 @@
 //   2. re-running the open mapping code on those bytes gives the same result,
 //   3. the block the bytes came from had its fingerprint published before the draw,
 //   4. the published block really holds those bytes at the stated place.
+//   5. the published fingerprints were timestamped in the Bitcoin blockchain, so the date in
+//      step 3 is not only the service's word.
 // Steps 3 and 4 read public files from the site. Step 4 can be "pending": a block is published
 // once the service has finished using it, usually within 20 minutes.
+// Step 5 reads the batch's OpenTimestamps proof from the site and one block header from a public
+// Bitcoin block explorer. It is "waiting" until the timestamp reaches Bitcoin (a few hours after
+// the batch is committed) or when the explorer cannot be reached. A waiting step is not counted:
+// it never turns a good report into a failed or pending one. Pass timestamp: false to skip it.
 
 import { ByteSource, ENGINE_VERSION, hexToBytes, run, sha256Hex } from './engine.js';
+import { readTimestamp } from './ots.js';
 
 export const SITE = 'https://www.qrandom.org';
+export const EXPLORER = 'https://mempool.space';
 const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const SUITS = ['S', 'H', 'D', 'C'];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const drain = r => r.arrayBuffer().catch(() => {});   // read an answer we will not use, so the connection is released
 
-/** The outcome of checking a proof: state is "ok", "pending" (nothing failed, data not public yet) or "failed". */
+/**
+ * The outcome of checking a proof: state is "ok", "pending" (nothing failed, data not public yet) or "failed".
+ * A check in the "waiting" state (the Bitcoin timestamp, before it can be confirmed) is listed but not counted.
+ */
 export class Report {
   constructor(proofId, checks) { this.proofId = proofId; this.checks = checks; }
   get failed() { return this.checks.some(c => c.state === 'failed'); }
   get pending() { return !this.failed && this.checks.some(c => c.state === 'pending'); }
-  get ok() { return this.checks.length > 0 && this.checks.every(c => c.state === 'ok'); }
+  get counted() { return this.checks.filter(c => c.state !== 'waiting'); }
+  get waiting() { return this.checks.some(c => c.state === 'waiting'); }
+  get ok() { return this.counted.length > 0 && this.counted.every(c => c.state === 'ok'); }
   get state() { return this.failed ? 'failed' : this.pending ? 'pending' : 'ok'; }
   toString() { return [`Proof ${this.proofId}: ${this.state}`, ...this.checks.map(c => `  [${c.state}] ${c.name}: ${c.detail}`)].join('\n'); }
 }
@@ -94,13 +107,49 @@ export function shape(proof) {
   }
 }
 
+// Step 5 for one batch: its lock-in record (the raw bytes of the commit file) against the Bitcoin blockchain.
+async function timestampCheck(batch, record, { base, f, explorer }) {
+  const waiting = detail => ['waiting', detail];
+  let stamp;
+  try {
+    const r = await f(`${base}/data/commit/${batch}.ots`);
+    if (r.status === 403 || r.status === 404) { await drain(r); return waiting(`Batch ${batch} has no outside timestamp yet. One is requested when a batch is committed.`); }
+    if (!r.ok) { await drain(r); return waiting(`The timestamp proof of batch ${batch} could not be loaded: the site answered ${r.status}.`); }
+    stamp = await readTimestamp(new Uint8Array(await r.arrayBuffer()));
+  } catch (e) {
+    return waiting(`The timestamp proof of batch ${batch} could not be read: ${e.message}.`);
+  }
+  if (stamp.digest !== await sha256Hex(record)) return ['failed', `The timestamp proof published for batch ${batch} does not start from its lock-in record.`];
+  if (!stamp.bitcoin.length) return waiting(`The lock-in record of batch ${batch} has been sent for an outside timestamp. It reaches the Bitcoin blockchain a few hours after the batch is committed.`);
+  const { height, root } = stamp.bitcoin[0];
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const hr = await f(`${explorer}/api/block-height/${height}`, { signal: ctl.signal });
+    const hash = (await hr.text()).trim();
+    if (!hr.ok || !/^[0-9a-f]{64}$/.test(hash)) throw new Error('no such block');
+    const br = await f(`${explorer}/api/block/${hash}`, { signal: ctl.signal });
+    const block = await br.json();
+    if (!br.ok || !block || typeof block.merkle_root !== 'string') throw new Error('no block header');
+    if (block.merkle_root !== root) return ['failed', `The timestamp proof of batch ${batch} ends in ${root}, which is not the root in the header of Bitcoin block ${height} (${block.merkle_root}).`];
+    const mined = Number.isFinite(block.timestamp) ? ` mined at ${new Date(block.timestamp * 1000).toISOString().replace('.000Z', 'Z')}` : '';
+    return ['ok', `The lock-in record of batch ${batch} is in Bitcoin block ${height},${mined || ' whose header carries the value the proof ends in'}.`];
+  } catch (e) {
+    return waiting(`The timestamp proof of batch ${batch} ends in Bitcoin block ${height}, but the block explorer (${explorer}) could not be reached to compare it: ${e.name === 'AbortError' ? 'no answer in time' : e.message}.`);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Check a proof. `proof` is a proof id, a proof link or the proof object itself.
  * options.expect: the result the API gave you; one more check confirms it is what the proof produces.
- * Resolves to a Report; report.ok is true only when every check passed.
+ * options.timestamp: false skips the Bitcoin timestamp check, the only one that contacts a server
+ * other than the site. options.explorer is the block explorer it asks (an Esplora-style API).
+ * Resolves to a Report; report.ok is true only when every counted check passed.
  */
-export async function verify(proof, { baseUrl = SITE, fetch: f = globalThis.fetch, expect } = {}) {
+export async function verify(proof, { baseUrl = SITE, fetch: f = globalThis.fetch, expect, timestamp = true, explorer = EXPLORER } = {}) {
   const base = baseUrl.replace(/\/+$/, '');
+  const stamped = new Map();       // batch -> the raw bytes of its lock-in record, for the timestamp check
   if (typeof proof !== 'object' || proof === null) proof = await fetchProof(proof, { baseUrl: base, fetch: f });
   const checks = [];
   const add = (name, state, detail) => checks.push({ name, state, detail });
@@ -143,7 +192,9 @@ export async function verify(proof, { baseUrl = SITE, fetch: f = globalThis.fetc
     try {
       const r = await f(`${base}/data/commit/${seg.batch}.json`);
       if (!r.ok) { await drain(r); throw new Error(`the site answered ${r.status}`); }
-      commit = await r.json();
+      const raw = new Uint8Array(await r.arrayBuffer());
+      commit = JSON.parse(new TextDecoder().decode(raw));
+      if (!stamped.has(seg.batch)) stamped.set(seg.batch, raw);
     } catch (e) {
       add('locked in', 'failed', `The published record for ${label} could not be loaded: ${e.message}`);
       continue;
@@ -177,5 +228,11 @@ export async function verify(proof, { baseUrl = SITE, fetch: f = globalThis.fetc
       : `The published ${label} does not hold these bytes at the stated place.`);
   }
   if (offset !== data.length) add('segments', 'failed', "The proof's segments do not account for all of its bytes.");
+  if (timestamp) {
+    for (const [batch, record] of stamped) {
+      const [state, detail] = await timestampCheck(batch, record, { base, f, explorer: explorer.replace(/\/+$/, '') });
+      add('timestamp', state, detail);
+    }
+  }
   return new Report(proof.id, checks);
 }

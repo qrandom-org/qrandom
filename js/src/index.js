@@ -4,7 +4,8 @@
 import { fetchProof, SITE, verify } from './verify.js';
 
 export { ENGINE_VERSION } from './engine.js';
-export { fetchProof, Report, shape, verify } from './verify.js';
+export { EXPLORER, fetchProof, Report, shape, verify } from './verify.js';
+export { readTimestamp } from './ots.js';
 
 /** The API refused a request. status is the HTTP status, 0 when the service could not be reached. */
 export class QRandomError extends Error {
@@ -128,6 +129,6 @@ export class QRandom {
 
   /** Download a proof by id. Works without an API key. */
   proof(proofId) { return fetchProof(proofId, { baseUrl: this.baseUrl, fetch: this._fetch }); }
-  /** Check a proof (an id, a link or the proof itself). */
-  verify(proof, expect) { return verify(proof, { baseUrl: this.baseUrl, fetch: this._fetch, expect }); }
+  /** Check a proof (an id, a link or the proof itself). options: timestamp (false skips the Bitcoin check), explorer. */
+  verify(proof, expect, options = {}) { return verify(proof, { ...options, baseUrl: this.baseUrl, fetch: this._fetch, expect }); }
 }

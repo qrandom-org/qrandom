@@ -65,9 +65,12 @@ Proof HGMYGWR76R7L: ok
   [ok] result: The answer you were given is what the proof produces.
   [ok] locked in: The fingerprint of block 382 was published at 2026-12-21T01:19:54Z, before the draw at 2026-12-23T22:29:35.647Z.
   [ok] public data: The published block 382 holds these bytes at offset 319.
+  [ok] timestamp: The lock-in record of batch 20261221-011954 is in Bitcoin block 981485, mined at 2026-12-24T23:50:10Z.
 ```
 
 `report.state` is `'ok'`, `'pending'` or `'failed'`. It is `'pending'` while the block of random data behind a fresh result is still in use; it becomes public once used up, usually within 20 minutes, and the same call then resolves to `'ok'`.
+
+The last line is the Bitcoin timestamp of the published fingerprints, which makes the lock-in date more than the service's word. To check it the library reads one block header from a public block explorer (mempool.space), the only request that goes anywhere but qrandom.org. While a timestamp has not reached Bitcoin yet (a few hours after a batch is committed), or the explorer cannot be reached, that check is `'waiting'`: listed, but not counted, so it never changes the state. `verify(id, { timestamp: false })` skips it, and so does `--no-timestamp` on the command line.
 
 To check any proof by its id or link, with no API key:
 

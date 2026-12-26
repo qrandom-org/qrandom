@@ -6,10 +6,18 @@ sit in the published stream. Checking it means:
 1. the bytes still match their fingerprint,
 2. re-running the open mapping code on those bytes gives the same result,
 3. the block the bytes came from had its fingerprint published before the draw,
-4. the published block really holds those bytes at the stated place.
+4. the published block really holds those bytes at the stated place,
+5. the published fingerprints were timestamped in the Bitcoin blockchain, so the
+   date in step 3 is not only the service's word.
 
 Steps 3 and 4 read public files from the site. Step 4 can be "pending": a block
 is published once the service has finished using it, usually within 20 minutes.
+
+Step 5 reads the batch's OpenTimestamps proof from the site and one block header
+from a public Bitcoin block explorer. It is "waiting" until the timestamp reaches
+Bitcoin (a few hours after the batch is committed) or when the explorer cannot be
+reached. A waiting step is not counted: it never turns a good report into a failed
+or pending one. Pass timestamp=False to skip it.
 """
 import base64
 import datetime as dt
@@ -20,18 +28,20 @@ import urllib.request
 import uuid
 
 from . import engine
+from .ots import read_timestamp
 
 SITE = "https://www.qrandom.org"
+EXPLORER = "https://mempool.space"
 USER_AGENT = "qrandom-org-python"
 
-OK, FAILED, PENDING = "ok", "failed", "pending"
+OK, FAILED, PENDING, WAITING = "ok", "failed", "pending", "waiting"
 
 _RANKS = ("A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
 _SUITS = ("S", "H", "D", "C")
 
 
 class Check:
-    """One step of a verification: a name, a state (ok, failed or pending) and a sentence."""
+    """One step of a verification: a name, a state (ok, failed, pending or waiting) and a sentence."""
 
     def __init__(self, name, state, detail):
         self.name, self.state, self.detail = name, state, detail
@@ -46,6 +56,9 @@ class Report:
     ok       every check passed
     pending  nothing failed, but the random data is not public yet; check again later
     failed   at least one check failed
+
+    A check in the "waiting" state (the Bitcoin timestamp, before it can be confirmed)
+    is listed but not counted: `counted` holds the checks that decide the state.
     """
 
     def __init__(self, proof_id, checks):
@@ -60,8 +73,16 @@ class Report:
         return not self.failed and any(c.state == PENDING for c in self.checks)
 
     @property
+    def counted(self):
+        return [c for c in self.checks if c.state != WAITING]
+
+    @property
+    def waiting(self):
+        return any(c.state == WAITING for c in self.checks)
+
+    @property
     def ok(self):
-        return bool(self.checks) and all(c.state == OK for c in self.checks)
+        return bool(self.counted) and all(c.state == OK for c in self.counted)
 
     @property
     def state(self):
@@ -154,15 +175,54 @@ def shape(proof):
     return None
 
 
-def verify(proof, base_url=SITE, timeout=30, expect=None):
+def _timestamp_check(batch, record, base, timeout, explorer):
+    """Step 5 for one batch: its lock-in record (the raw bytes of the commit file) against the Bitcoin blockchain."""
+    try:
+        stamp = read_timestamp(_get("%s/data/commit/%s.ots" % (base, batch), timeout))
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 404):
+            return WAITING, "Batch %s has no outside timestamp yet. One is requested when a batch is committed." % batch
+        return WAITING, "The timestamp proof of batch %s could not be loaded: the site answered %s." % (batch, e.code)
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        return WAITING, "The timestamp proof of batch %s could not be read: %s." % (batch, e)
+    if stamp["digest"] != hashlib.sha256(record).hexdigest():
+        return FAILED, "The timestamp proof published for batch %s does not start from its lock-in record." % batch
+    if not stamp["bitcoin"]:
+        return WAITING, ("The lock-in record of batch %s has been sent for an outside timestamp. "
+                         "It reaches the Bitcoin blockchain a few hours after the batch is committed." % batch)
+    height, root = stamp["bitcoin"][0]["height"], stamp["bitcoin"][0]["root"]
+    try:
+        block_hash = _get("%s/api/block-height/%d" % (explorer, height), min(timeout, 8)).decode("ascii", "replace").strip()
+        if len(block_hash) != 64 or any(ch not in "0123456789abcdef" for ch in block_hash):
+            raise ValueError("no such block")
+        block = json.loads(_get("%s/api/block/%s" % (explorer, block_hash), min(timeout, 8)))
+        if not isinstance(block, dict) or not isinstance(block.get("merkle_root"), str):
+            raise ValueError("no block header")
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        return WAITING, ("The timestamp proof of batch %s ends in Bitcoin block %d, but the block explorer (%s) "
+                         "could not be reached to compare it: %s." % (batch, height, explorer, e))
+    if block["merkle_root"] != root:
+        return FAILED, ("The timestamp proof of batch %s ends in %s, which is not the root in the header of Bitcoin block %d (%s)."
+                        % (batch, root, height, block["merkle_root"]))
+    mined = block.get("timestamp")
+    if isinstance(mined, int):
+        at = dt.datetime.fromtimestamp(mined, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return OK, "The lock-in record of batch %s is in Bitcoin block %d, mined at %s." % (batch, height, at)
+    return OK, "The lock-in record of batch %s is in Bitcoin block %d, whose header carries the value the proof ends in." % (batch, height)
+
+
+def verify(proof, base_url=SITE, timeout=30, expect=None, timestamp=True, explorer=EXPLORER):
     """Check a proof. `proof` is a proof id, a proof link or the proof itself (a dict).
 
     expect: the result you were given by the API. When set, one more check confirms
     that it is what the proof produces.
+    timestamp: False skips the Bitcoin timestamp check, the only one that contacts a
+    server other than the site. explorer: the block explorer it asks (an Esplora-style API).
 
-    Returns a Report. `report.ok` is True only when every check passed.
+    Returns a Report. `report.ok` is True only when every counted check passed.
     """
     base = base_url.rstrip("/")
+    stamped = {}    # batch -> the raw bytes of its lock-in record, for the timestamp check
     if not isinstance(proof, dict):
         proof = fetch_proof(proof, base, timeout)
     checks = []
@@ -209,7 +269,9 @@ def verify(proof, base_url=SITE, timeout=30, expect=None):
         offset += seg["length"]
         label = "block %s" % seg["seq"]
         try:
-            commit = json.loads(_get("%s/data/commit/%s.json" % (base, seg["batch"]), timeout))
+            raw = _get("%s/data/commit/%s.json" % (base, seg["batch"]), timeout)
+            commit = json.loads(raw)
+            stamped.setdefault(seg["batch"], raw)
         except (urllib.error.URLError, ValueError) as e:
             add("locked in", FAILED, "The published record for %s could not be loaded: %s" % (label, e))
             continue
@@ -235,4 +297,7 @@ def verify(proof, base_url=SITE, timeout=30, expect=None):
             else "The published %s does not hold these bytes at the stated place." % label)
     if offset != len(data):
         add("segments", FAILED, "The proof's segments do not account for all of its bytes.")
+    if timestamp:
+        for batch, record in stamped.items():
+            add("timestamp", *_timestamp_check(batch, record, base, timeout, explorer.rstrip("/")))
     return Report(proof.get("id"), checks)
