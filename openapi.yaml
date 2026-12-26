@@ -6,6 +6,11 @@ info:
     from a quantum random number generator. Every draw comes with a public proof that anyone can check.
 
 
+    Announced draws and entry forms run a giveaway on a public page: the entry list is locked and fingerprinted,
+    the draw runs by itself at its time, and anyone with the link can check it. Those calls send a JSON body with
+    its SHA-256 in an x-amz-content-sha256 header.
+
+
     A free key allows 1,000 requests a day for each account. Get one at https://www.qrandom.org/account/ (API keys
     tab).'
   contact:
@@ -25,6 +30,8 @@ security:
 tags:
 - name: Draws
   description: Results with a public proof.
+- name: Announced draws
+  description: 'Giveaways on a public page: draws with a locked entry list, and entry forms where people add themselves.'
 - name: Private
   description: Bytes for secrets, with no proof.
 - name: Proofs
@@ -595,7 +602,7 @@ paths:
       operationId: uuids
       summary: UUIDs, version 4 or 7
       description: Version 4 UUIDs, or time-ordered version 7 UUIDs (RFC 9562), sorted. These results are public.
-      tags: &id001
+      tags:
       - Draws
       parameters:
       - name: count
@@ -1497,7 +1504,8 @@ paths:
       summary: Set up an announced draw
       description: 'Sets up an announced draw: a public page with a locked, fingerprinted entry list, run by itself
         at its time. Needs an API key. An account can set up 20 draws a day through the API.'
-      tags: *id001
+      tags:
+      - Announced draws
       requestBody:
         required: true
         content:
@@ -1566,7 +1574,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: &id002
+              schema: &id001
                 $ref: '#/components/schemas/AnnouncedDraw'
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -1577,7 +1585,7 @@ paths:
         '503':
           $ref: '#/components/responses/Unavailable'
       parameters:
-      - &id004
+      - &id003
         name: x-amz-content-sha256
         in: header
         required: true
@@ -1590,7 +1598,8 @@ paths:
       operationId: listDraws
       summary: Your announced draws
       description: Your announced draws, newest first.
-      tags: *id001
+      tags:
+      - Announced draws
       responses:
         '200':
           description: Your draws.
@@ -1606,7 +1615,7 @@ paths:
                 properties:
                   draws:
                     type: array
-                    items: *id002
+                    items: *id001
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1620,9 +1629,10 @@ paths:
       operationId: getDraw
       summary: One announced draw
       description: The status of a draw, and its winners once it has run. Works for any draw whose id you know.
-      tags: *id001
+      tags:
+      - Announced draws
       parameters:
-      - &id003
+      - &id002
         name: id
         in: path
         required: true
@@ -1639,7 +1649,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: *id002
+              schema: *id001
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1652,9 +1662,10 @@ paths:
       operationId: deleteDraw
       summary: Delete an announced draw
       description: Deletes one of your draws. Its page then shows a short note that the draw existed and was deleted.
-      tags: *id001
+      tags:
+      - Announced draws
       parameters:
-      - *id003
+      - *id002
       responses:
         '200':
           description: The deleted draw.
@@ -1665,7 +1676,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: *id002
+              schema: *id001
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1679,7 +1690,8 @@ paths:
       operationId: replaceWinner
       summary: Move a backup winner up
       description: 'A winner did not claim: the next unused backup takes that place. The page keeps the first result.'
-      tags: *id001
+      tags:
+      - Announced draws
       parameters:
       - name: id
         in: path
@@ -1687,7 +1699,7 @@ paths:
         description: The draw id.
         schema:
           type: string
-      - *id004
+      - *id003
       requestBody:
         required: true
         content:
@@ -1713,7 +1725,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: &id005
+              schema: &id004
                 $ref: '#/components/schemas/AnnouncedDraw'
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -1728,7 +1740,8 @@ paths:
       operationId: listDraw
       summary: List a draw publicly
       description: Puts your draw on the public draws page. This cannot be undone.
-      tags: *id001
+      tags:
+      - Announced draws
       parameters:
       - name: id
         in: path
@@ -1736,7 +1749,7 @@ paths:
         description: The draw id.
         schema:
           type: string
-      - *id004
+      - *id003
       responses:
         '200':
           description: The draw.
@@ -1747,7 +1760,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: *id005
+              schema: *id004
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1763,9 +1776,10 @@ paths:
       description: Opens a page where people enter a draw themselves, from a link or a QR code. At the closing time
         it shuts by itself and its entries become the locked list of an announced draw. No call adds or edits an
         entry. Counts toward the same 20 a day as draws.
-      tags: *id001
+      tags:
+      - Announced draws
       parameters:
-      - *id004
+      - *id003
       requestBody:
         required: true
         content:
@@ -1825,7 +1839,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: &id006
+              schema: &id005
                 $ref: '#/components/schemas/EntryForm'
         '400':
           $ref: '#/components/responses/BadRequest'
@@ -1839,7 +1853,8 @@ paths:
       operationId: listForms
       summary: Your entry forms
       description: Your entry forms, newest first.
-      tags: *id001
+      tags:
+      - Announced draws
       responses:
         '200':
           description: Your forms.
@@ -1855,7 +1870,7 @@ paths:
                 properties:
                   forms:
                     type: array
-                    items: *id006
+                    items: *id005
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1869,7 +1884,8 @@ paths:
       operationId: getForm
       summary: One entry form
       description: Status, entry count, entries and, once closed, the draw.
-      tags: *id001
+      tags:
+      - Announced draws
       parameters:
       - name: id
         in: path
@@ -1887,7 +1903,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: *id006
+              schema: *id005
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1901,7 +1917,8 @@ paths:
       summary: Cancel an entry form
       description: 'Cancels your open form: entries are deleted and no draw runs. On a closed form, removes it from
         your list.'
-      tags: *id001
+      tags:
+      - Announced draws
       parameters:
       - name: id
         in: path
@@ -1919,7 +1936,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: *id006
+              schema: *id005
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1933,7 +1950,8 @@ paths:
       operationId: removeEntry
       summary: Remove one entry
       description: Removes one entry from your open form.
-      tags: *id001
+      tags:
+      - Announced draws
       parameters:
       - name: id
         in: path
@@ -1957,7 +1975,7 @@ paths:
               $ref: '#/components/headers/Remaining'
           content:
             application/json:
-              schema: *id006
+              schema: *id005
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

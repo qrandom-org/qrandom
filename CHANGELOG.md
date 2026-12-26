@@ -2,6 +2,14 @@
 
 Both packages share one version number.
 
+## 0.4.1
+
+Documentation only; the code is the same as 0.4.0.
+
+- The READMEs say up front that the libraries run giveaways, and the main README has a section on announced draws and entry forms.
+- New examples: [announced-draw.py](examples/apps/announced-draw.py), [entry-form.mjs](examples/apps/entry-form.mjs) and [announced-draw.sh](examples/http/announced-draw.sh).
+- [openapi.yaml](openapi.yaml) groups announced draws and entry forms under their own heading.
+
 ## 0.4.0
 
 - Three new calls, each with a proof: `gaussian()` (numbers from a normal distribution), `seed()` (one seed for a random number generator, to cite in a methods section) and `assign()` (participants allocated to study arms in permuted blocks, with an allocation ratio).

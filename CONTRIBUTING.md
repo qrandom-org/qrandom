@@ -15,7 +15,7 @@ For anything about security, follow [SECURITY.md](SECURITY.md) instead of openin
    - JavaScript: `cd js && npm test`
 2. Keep both libraries in step. A new call or option goes into Python and JavaScript together, and into `openapi.yaml`.
 3. Neither library has dependencies. Please keep it that way. The same goes for the connectors in `mcp/` and `sheets/`, which are one file each.
-4. The rules that turn bytes into results are fixed by [SPEC.md](SPEC.md) and checked against [vectors/engine.json](vectors/engine.json). A change there has to match what the service runs, so open an issue first.
+4. The rules that turn bytes into results are fixed by [SPEC.md](SPEC.md) and checked against [vectors/engine.json](vectors/engine.json) and [vectors/shape.json](vectors/shape.json). A change there has to match what the service runs, so open an issue first.
 
 ## New examples
 

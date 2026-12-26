@@ -5,7 +5,7 @@
 [![npm](https://img.shields.io/npm/v/qrandom-org)](https://www.npmjs.com/package/qrandom-org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Everything you need to use the [QRandom](https://www.qrandom.org) API from your own code: random numbers, dice, cards, picks, shuffles, strings and UUIDs drawn from a quantum random number generator.
+Everything you need to use the [QRandom](https://www.qrandom.org) API from your own code: random numbers, dice, cards, picks, shuffles, strings, UUIDs, seeds and study allocations drawn from a quantum random number generator, and giveaways run on a public page that anyone can check.
 
 Every result comes with a **proof**: a public record of the request and the random bytes it used. Anyone can check a proof on their own machine, without trusting the service that issued it.
 
@@ -22,12 +22,12 @@ The [quantum page](https://www.qrandom.org/quantum/) shows the live stream and t
 |---|---|
 | [python](python/) | The official Python library. `pip install qrandom-org`. Python 3.8 or later, no dependencies. |
 | [js](js/) | The official JavaScript library, with types. `npm install qrandom-org`. Node 18 or later and browsers, no dependencies. |
-| [examples](examples/) | Plain HTTP calls in curl, PowerShell, Python, JavaScript, Go, C#, PHP, Ruby, Java and Rust, a Google Sheets formula, and three small programs: a giveaway draw, a classroom picker and a Discord bot. |
+| [examples](examples/) | Plain HTTP calls in curl, PowerShell, Python, JavaScript, Go, C#, PHP, Ruby, Java and Rust, a Google Sheets formula, and five small programs: a giveaway draw, an announced draw, an entry form, a classroom picker and a Discord bot. |
 | [mcp](mcp/) | A connector for AI assistants (an MCP server). Claude and other assistants can draw quantum random numbers with your key and hand back the proof link. One file, no dependencies. |
 | [sheets](sheets/) | A Google Sheets script that adds a QRandom menu: fill cells with random numbers, shuffle rows and pick winners, each with its proof link. |
 | [openapi.yaml](openapi.yaml) | An OpenAPI 3 description of every endpoint, for generating a client in another language or loading into an API tool. |
 | [SPEC.md](SPEC.md) | The proof record, the rules that turn bytes into results, and the checking steps, written out so a verifier can be built in any language. |
-| [vectors/engine.json](vectors/engine.json) | 200 test cases produced by the code the service runs. Both libraries are tested against them, so they give the same answer for the same bytes. |
+| [vectors](vectors/) | Test cases produced by the code the service runs: 200 for the engine, 16 for turning raw numbers into answers such as a Gaussian value or a study allocation, and one published Bitcoin timestamp. Both libraries are tested against them, so they give the same answer for the same bytes. |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version. |
 
 Not using Python or JavaScript? The API is plain HTTPS with JSON answers, so start from the [examples](examples/) or the [API documentation](https://www.qrandom.org/developers/), where you can also try each call in the browser.
@@ -74,6 +74,42 @@ console.log(draw.result);
 console.log(String(await draw.verify()));
 ```
 
+## Run a draw anyone can check
+
+For a giveaway or raffle, an **announced draw** gives you a public page instead of a single result. The entry list is locked and fingerprinted the moment the draw is made, the page counts down, the draw runs by itself at its time, and anyone with the link can check every step.
+
+```python
+draw = q.create_draw("Spring giveaway", ["Ann Lee", "Ben Ortiz", "Cara Singh"],
+                     winners=1, backups=1, draw_at="2027-01-15T18:00:00Z")
+print(draw["url"])                   # the page to share with entrants
+```
+
+If you do not have the list yet, open an **entry form**. People add themselves from a link or a QR code, the form shuts by itself at the closing time, and its entries become the locked list of the draw.
+
+```js
+const form = await q.createForm({ title: 'Spring fair raffle', closesAt: '2027-01-15T18:00:00Z', winners: 2 });
+console.log(form.url);               // where people enter
+console.log(form.pictures.tall);     // a picture with the QR code, to post or print
+```
+
+| You can | With |
+|---|---|
+| Set up a draw from a list you hold, now or at a set time | `create_draw` / `createDraw` |
+| Let people enter themselves until a closing time | `create_form` / `createForm` |
+| Read the status, the entry count and the winners | `get_draw`, `get_form` |
+| Get pictures with a QR code: the bare code, a wide one and a tall one | `pictures` in each answer |
+| Get the printable certificate of a finished draw | `certificate` in the draw |
+| Move a backup up when a winner does not claim | `replace_winner` / `replaceWinner` |
+| Remove an entry that breaks your rules, or cancel a form | `remove_entry`, `cancel_form` |
+
+Three things are fixed, so entrants can trust the page:
+
+- No call adds or edits an entry on a form. Entrants add themselves, and the host can only remove one.
+- A draw's page says when the same entries were used in another draw, and how many draws the host has made, cancelled and deleted. Running a draw again until a favourite wins shows.
+- A deleted draw keeps its page, with a note in place of the result.
+
+A draw set for later mixes in a public random value that does not exist yet, so not even QRandom can know the result early. An account can set up 20 draws and entry forms a day through the API. The [Python](python/README.md#announced-draws) and [JavaScript](js/README.md#announced-draws) pages list every option.
+
 ## What checking a proof means
 
 1. The random bytes in the proof still match their fingerprint (SHA-256).
@@ -114,7 +150,7 @@ print(verify("HGMYGWR76R7L"))
 | `gaussian` | Numbers from a normal distribution |
 | `seed` | One seed for a random number generator, with a proof to cite |
 | `assign` | Participants allocated to study arms, in blocks and by ratio |
-| `draws` | Announced draws: a public page with a locked entry list, run at a set time |
+| `draws` | Announced draws: a public page with a locked entry list, run at a set time, with a certificate and pictures to share |
 | `forms` | Entry forms: people add themselves from a link or a QR code, then the list locks and the draw runs |
 
 These results are public: each gets a proof, and the bytes behind it are published later. For secrets there is a separate `private-bytes` call with no proof and nothing kept; the libraries build passwords, tokens, framework secrets and voucher codes from it on your own machine. A free key allows 1,000 requests a day.
@@ -122,6 +158,7 @@ These results are public: each gets a proof, and the bytes behind it are publish
 ## Links
 
 - API documentation: https://www.qrandom.org/developers/
+- What an announced draw looks like to entrants: https://www.qrandom.org/announced-draw/
 - How a result is made and checked, step by step: https://www.qrandom.org/how-it-works/
 - Where the randomness comes from: https://www.qrandom.org/quantum/
 - Setting up the connectors for AI assistants and Google Sheets: https://www.qrandom.org/developers/connectors/

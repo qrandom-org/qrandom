@@ -2,6 +2,8 @@
 
 Official Python client for [QRandom](https://www.qrandom.org): random numbers, dice, cards, picks, shuffles, strings and UUIDs drawn from a quantum random number generator. Every result comes with a proof that you can check on your own machine.
 
+It also runs giveaways: [announced draws](#announced-draws) with a public page and a locked entry list, and [entry forms](#entry-forms) where people add themselves from a link or a QR code.
+
 No dependencies. Python 3.8 or later.
 
 ```
@@ -89,6 +91,8 @@ print(later["status"], later["winners"], later["proof"])
 
 Once a draw has run, `draw["certificate"]` opens its printable certificate, and `draw["pictures"]` links four images: `card` (the winners), and `qr`, `wide` and `tall`, which carry a QR code to the draw page.
 
+Leave `draw_at` out to draw at once. A draw set at least two minutes ahead mixes in a public random value that does not exist yet (`mix`), so not even QRandom can know the result early. `show=False` keeps the entry list off the public page. A draw is unlisted unless you pass `listed=True`, which puts it on the public draws page for good. Entrants can see when the same entries were used in more than one draw, and how many draws a host has made, cancelled and deleted. An account can set up 20 draws and entry forms a day through the API and keep 100 draws.
+
 ### Entry forms
 
 An entry form is a page where people enter the draw themselves, from a link or a QR code. At the closing time it shuts by itself and its entries become the locked list of an announced draw.
@@ -110,9 +114,7 @@ print(later["entry_count"], later["draw"])   # draw holds the id and page once e
 | `remove_entry(form_id, key)` | removes one entry from an open form |
 | `cancel_form(form_id)` | cancels an open form: entries deleted, no draw |
 
-The draw runs ten minutes after closing unless you pass `draw_at`. No call adds or edits an entry: entrants add themselves, and the host can only remove one. Forms count toward the same 20 a day as draws.
-
-Leave `draw_at` out to draw at once. A draw set at least two minutes ahead mixes in a public random value that does not exist yet (`mix`), so not even QRandom can know the result early. `show=False` keeps the entry list off the public page. A draw is unlisted unless you pass `listed=True`, which puts it on the public draws page for good. Entrants can see when the same entries were used in more than one draw, and how many draws a host has made, cancelled and deleted. An account can set up 20 draws a day through the API.
+The draw runs ten minutes after closing unless you pass `draw_at`. No call adds or edits an entry: entrants add themselves, and the host can only remove one. Forms count toward the same 20 a day as draws; an account can keep 20 forms, with up to 5,000 entries each.
 
 ## Secrets, built on your machine
 
@@ -187,6 +189,7 @@ except QRandomError as e:
 
 - Lists go in the web address, so very long lists can be refused for size. A few hundred short entries is fine.
 - Entries may contain commas and bars. They may not contain line breaks.
+- An announced draw sends its entries in the request body, so it takes up to 10,000 of them.
 
 Full API documentation: https://www.qrandom.org/developers/
 

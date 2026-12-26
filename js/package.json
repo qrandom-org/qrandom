@@ -1,7 +1,7 @@
 {
   "name": "qrandom-org",
-  "version": "0.4.0",
-  "description": "Official JavaScript client for QRandom: quantum random numbers with proofs anyone can check",
+  "version": "0.4.1",
+  "description": "Official JavaScript client for QRandom: quantum random numbers with proofs anyone can check, and giveaways run on a public page",
   "type": "module",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",
@@ -34,7 +34,9 @@
     "random-number-generator",
     "verifiable",
     "dice",
-    "uuid"
+    "uuid",
+    "giveaway",
+    "raffle"
   ],
   "homepage": "https://www.qrandom.org/developers/",
   "repository": {
