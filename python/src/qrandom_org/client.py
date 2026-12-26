@@ -1,4 +1,4 @@
-"""Client for the QRandom developer API (https://www.qrandom.org/developers/)."""
+"""Client for the QRandom developer API. Documentation: https://www.qrandom.org/developers/"""
 import hashlib
 import json
 import os
