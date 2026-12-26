@@ -108,11 +108,16 @@ print(verify("HGMYGWR76R7L"))
 | `cards` | Playing cards from one or more decks |
 | `sets` | Several sets of numbers, with no repeats inside a set |
 | `strings` | Random strings from letters, digits or your own characters |
-| `uuids` | Version 4 UUIDs |
+| `uuids` | Version 4 UUIDs, or time-ordered version 7 |
 | `decimals` | Decimal numbers from 0 up to 1 |
 | `bytes` | Raw bytes as hex or base64 |
+| `gaussian` | Numbers from a normal distribution |
+| `seed` | One seed for a random number generator, with a proof to cite |
+| `assign` | Participants allocated to study arms, in blocks and by ratio |
+| `draws` | Announced draws: a public page with a locked entry list, run at a set time |
+| `forms` | Entry forms: people add themselves from a link or a QR code, then the list locks and the draw runs |
 
-These results are public: each gets a proof, and the bytes behind it are published later. For secrets there is a separate `private-bytes` call with no proof and nothing kept. A free key allows 1,000 requests a day.
+These results are public: each gets a proof, and the bytes behind it are published later. For secrets there is a separate `private-bytes` call with no proof and nothing kept; the libraries build passwords, tokens, framework secrets and voucher codes from it on your own machine. A free key allows 1,000 requests a day.
 
 ## Links
 

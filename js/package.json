@@ -1,6 +1,6 @@
 {
   "name": "qrandom-org",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Official JavaScript client for QRandom: quantum random numbers with proofs anyone can check",
   "type": "module",
   "main": "./src/index.js",

@@ -2,8 +2,8 @@ openapi: 3.0.3
 info:
   title: QRandom API
   version: 1.0.0
-  description: 'Random numbers, dice, cards, picks, shuffles, strings and UUIDs drawn from a quantum random number
-    generator. Every draw comes with a public proof that anyone can check.
+  description: 'Random numbers, dice, cards, picks, shuffles, strings, UUIDs, seeds and study assignments drawn
+    from a quantum random number generator. Every draw comes with a public proof that anyone can check.
 
 
     A free key allows 1,000 requests a day for each account. Get one at https://www.qrandom.org/account/ (API keys
@@ -593,9 +593,9 @@ paths:
   /api/v1/uuids:
     get:
       operationId: uuids
-      summary: Version 4 UUIDs
-      description: Version 4 UUIDs. These results are public.
-      tags:
+      summary: UUIDs, version 4 or 7
+      description: Version 4 UUIDs, or time-ordered version 7 UUIDs (RFC 9562), sorted. These results are public.
+      tags: &id001
       - Draws
       parameters:
       - name: count
@@ -607,6 +607,17 @@ paths:
           minimum: 1
           maximum: 100
           default: 1
+      - name: version
+        in: query
+        required: false
+        description: 4 (the default) or 7. Version 7 starts with the time of the call in milliseconds, which the
+          proof records.
+        schema:
+          type: integer
+          enum:
+          - 4
+          - 7
+          default: 4
       - name: output
         in: query
         required: false
@@ -1152,6 +1163,809 @@ paths:
           $ref: '#/components/responses/LimitReached'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /api/v1/gaussian:
+    get:
+      operationId: gaussian
+      summary: Numbers from a normal distribution
+      description: Numbers from a normal (Gaussian) distribution with the mean and standard deviation you give.
+        These results are public.
+      tags:
+      - Draws
+      parameters:
+      - name: count
+        in: query
+        required: false
+        description: How many numbers, 1 to 5,000.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5000
+          default: 1
+      - name: mean
+        in: query
+        required: false
+        description: The mean.
+        schema:
+          type: number
+          default: 0
+      - name: sd
+        in: query
+        required: false
+        description: The standard deviation, above 0.
+        schema:
+          type: number
+          exclusiveMinimum: 0
+          default: 1
+      - name: places
+        in: query
+        required: false
+        description: Decimal places, 0 to 10.
+        schema:
+          type: integer
+          minimum: 0
+          maximum: 10
+          default: 6
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: array
+                    items:
+                      type: number
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                - 98.2
+                - 121.5
+                - 87.9
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/seed:
+    get:
+      operationId: seed
+      summary: A seed with a proof
+      description: One seed for a random number generator, with a proof to cite in a methods section. This result
+        is public.
+      tags:
+      - Draws
+      parameters:
+      - name: bits
+        in: query
+        required: false
+        description: Size of the seed, 8 to 256. R and Stata take 31.
+        schema:
+          type: integer
+          minimum: 8
+          maximum: 256
+          default: 32
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: object
+                    required:
+                    - seed
+                    - hex
+                    - bits
+                    properties:
+                      seed:
+                        type: string
+                        description: The seed as a decimal number, sent as text because large seeds do not fit a
+                          JSON number.
+                      hex:
+                        type: string
+                      bits:
+                        type: integer
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                  seed: '4000420895'
+                  hex: ee71941f
+                  bits: 32
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/assign:
+    get:
+      operationId: assign
+      summary: Random assignment to study arms
+      description: Allocates participants to study arms in permuted blocks, with an optional allocation ratio. Give
+        the participants in items, or n to number them from 1. These results are public.
+      tags:
+      - Draws
+      parameters:
+      - name: items
+        in: query
+        required: false
+        description: The participants, separated by commas (or | when an entry has a comma). Up to 1,000. Give this
+          or n.
+        schema:
+          type: string
+      - name: n
+        in: query
+        required: false
+        description: How many participants, numbered 1 to n. Up to 10,000. Give this or items.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 10000
+      - name: arms
+        in: query
+        required: false
+        description: Names of the arms, separated by commas. 2 to 20.
+        schema:
+          type: string
+          default: Treatment,Control
+      - name: ratio
+        in: query
+        required: false
+        description: Allocation ratio, one whole number per arm, such as 2:1. Equal when left out.
+        schema:
+          type: string
+      - name: block
+        in: query
+        required: false
+        description: Block size, a multiple of the ratio numbers added up. Left out, everyone is in one block.
+        schema:
+          type: integer
+          minimum: 2
+      - name: output
+        in: query
+        required: false
+        description: json (the default) or text. Text returns the values alone, one per line; the proof id and link
+          then come back in the x-proof-id and x-proof-url headers.
+        schema:
+          type: string
+          enum:
+          - json
+          - text
+          default: json
+      responses:
+        '200':
+          description: The result and a link to its proof.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - result
+                - source
+                - time
+                - proof
+                properties:
+                  result:
+                    type: object
+                    required:
+                    - assignments
+                    - counts
+                    properties:
+                      assignments:
+                        type: array
+                        description: One [participant, arm] pair per participant, in the order given.
+                        items:
+                          type: array
+                          items: {}
+                      counts:
+                        type: object
+                        additionalProperties:
+                          type: integer
+                  source:
+                    type: string
+                    description: quantum when the bytes came from the quantum device.
+                    example: quantum
+                  time:
+                    type: string
+                    format: date-time
+                  proof:
+                    $ref: '#/components/schemas/ProofLink'
+              example:
+                result:
+                  assignments:
+                  - - 1
+                    - Control
+                  - - 2
+                    - Treatment
+                  - - 3
+                    - Treatment
+                  - - 4
+                    - Control
+                  counts:
+                    Treatment: 2
+                    Control: 2
+                source: quantum
+                time: '2026-12-23T18:04:11.482Z'
+                proof:
+                  id: HGMYGWR76R7L
+                  url: https://www.qrandom.org/r/HGMYGWR76R7L
+                  json: https://www.qrandom.org/api/proof?id=HGMYGWR76R7L
+            text/plain:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/draws:
+    post:
+      operationId: createDraw
+      summary: Set up an announced draw
+      description: 'Sets up an announced draw: a public page with a locked, fingerprinted entry list, run by itself
+        at its time. Needs an API key. An account can set up 20 draws a day through the API.'
+      tags: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - title
+              - entries
+              properties:
+                title:
+                  type: string
+                  maxLength: 120
+                entries:
+                  description: A list of strings, or one text with an entry per line. 2 to 10,000 entries.
+                  oneOf:
+                  - type: array
+                    items:
+                      type: string
+                  - type: string
+                winners:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 1
+                backups:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 0
+                draw_at:
+                  type: string
+                  format: date-time
+                  description: When to draw, up to a year ahead. Left out, the draw runs at once.
+                prizes:
+                  type: array
+                  items:
+                    type: string
+                mix:
+                  type: boolean
+                  description: Mix in a public random value that does not exist yet. On by default when draw_at
+                    is at least two minutes ahead.
+                show:
+                  type: boolean
+                  default: true
+                  description: false keeps the entry list off the public page.
+                tickets:
+                  type: boolean
+                  default: false
+                  description: Read Ann*3 as three tickets for Ann.
+                once:
+                  type: boolean
+                  default: false
+                  description: Nobody wins twice.
+                listed:
+                  type: boolean
+                  default: false
+                  description: true puts the draw on the public draws page. This cannot be undone.
+      responses:
+        '200':
+          description: The draw. Its url is the public page.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: &id002
+                $ref: '#/components/schemas/AnnouncedDraw'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      parameters:
+      - &id004
+        name: x-amz-content-sha256
+        in: header
+        required: true
+        description: The SHA-256 of the request body, in hex. The network in front of the API refuses a body without
+          it.
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+    get:
+      operationId: listDraws
+      summary: Your announced draws
+      description: Your announced draws, newest first.
+      tags: *id001
+      responses:
+        '200':
+          description: Your draws.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  draws:
+                    type: array
+                    items: *id002
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/draws/{id}:
+    get:
+      operationId: getDraw
+      summary: One announced draw
+      description: The status of a draw, and its winners once it has run. Works for any draw whose id you know.
+      tags: *id001
+      parameters:
+      - &id003
+        name: id
+        in: path
+        required: true
+        description: The draw id.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The draw.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: *id002
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      operationId: deleteDraw
+      summary: Delete an announced draw
+      description: Deletes one of your draws. Its page then shows a short note that the draw existed and was deleted.
+      tags: *id001
+      parameters:
+      - *id003
+      responses:
+        '200':
+          description: The deleted draw.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: *id002
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/draws/{id}/replace-winner:
+    post:
+      operationId: replaceWinner
+      summary: Move a backup winner up
+      description: 'A winner did not claim: the next unused backup takes that place. The page keeps the first result.'
+      tags: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The draw id.
+        schema:
+          type: string
+      - *id004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                place:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                  description: 1 for the first winner.
+                reason:
+                  type: string
+                  maxLength: 140
+      responses:
+        '200':
+          description: The draw.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: &id005
+                $ref: '#/components/schemas/AnnouncedDraw'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/draws/{id}/list:
+    post:
+      operationId: listDraw
+      summary: List a draw publicly
+      description: Puts your draw on the public draws page. This cannot be undone.
+      tags: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The draw id.
+        schema:
+          type: string
+      - *id004
+      responses:
+        '200':
+          description: The draw.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: *id005
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/forms:
+    post:
+      operationId: createForm
+      summary: Open an entry form
+      description: Opens a page where people enter a draw themselves, from a link or a QR code. At the closing time
+        it shuts by itself and its entries become the locked list of an announced draw. No call adds or edits an
+        entry. Counts toward the same 20 a day as draws.
+      tags: *id001
+      parameters:
+      - *id004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - title
+              - closes_at
+              properties:
+                title:
+                  type: string
+                  maxLength: 120
+                closes_at:
+                  type: string
+                  format: date-time
+                  description: 'When entries close: a few minutes to three months ahead.'
+                draw_at:
+                  type: string
+                  format: date-time
+                  description: 'When the draw runs: the closing time itself, or one minute to 30 days after it.
+                    Default ten minutes after closing.'
+                winners:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                  default: 1
+                backups:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 0
+                label:
+                  type: string
+                  maxLength: 60
+                  default: Your name
+                prizes:
+                  type: array
+                  items:
+                    type: string
+                mix:
+                  type: boolean
+                  default: true
+                show:
+                  type: boolean
+                  default: true
+                listed:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: The form. Its url is the page people enter on.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: &id006
+                $ref: '#/components/schemas/EntryForm'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    get:
+      operationId: listForms
+      summary: Your entry forms
+      description: Your entry forms, newest first.
+      tags: *id001
+      responses:
+        '200':
+          description: Your forms.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  forms:
+                    type: array
+                    items: *id006
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/forms/{id}:
+    get:
+      operationId: getForm
+      summary: One entry form
+      description: Status, entry count, entries and, once closed, the draw.
+      tags: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The form id.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The form.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: *id006
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      operationId: cancelForm
+      summary: Cancel an entry form
+      description: 'Cancels your open form: entries are deleted and no draw runs. On a closed form, removes it from
+        your list.'
+      tags: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The form id.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The form.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: *id006
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/forms/{id}/entries/{key}:
+    delete:
+      operationId: removeEntry
+      summary: Remove one entry
+      description: Removes one entry from your open form.
+      tags: *id001
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: The form id.
+        schema:
+          type: string
+      - name: key
+        in: path
+        required: true
+        description: The entry key from the form.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The form.
+          headers:
+            x-ratelimit-limit:
+              $ref: '#/components/headers/Limit'
+            x-ratelimit-remaining:
+              $ref: '#/components/headers/Remaining'
+          content:
+            application/json:
+              schema: *id006
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/BadKey'
+        '429':
+          $ref: '#/components/responses/LimitReached'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /api/v1/private-bytes:
     get:
       operationId: privateBytes
@@ -1413,3 +2227,167 @@ components:
                 type: string
         keep_days:
           type: integer
+    AnnouncedDraw:
+      type: object
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          description: The public page of the draw.
+        status:
+          type: string
+          enum:
+          - scheduled
+          - drawn
+          - deleted
+        title:
+          type: string
+          nullable: true
+        entry_count:
+          type: integer
+        entries_sha256:
+          type: string
+          description: Fingerprint of the locked entry list.
+        winner_count:
+          type: integer
+        backup_count:
+          type: integer
+        created:
+          type: string
+          format: date-time
+        draw_at:
+          type: string
+          format: date-time
+        drawn_at:
+          type: string
+          format: date-time
+          nullable: true
+        mixed:
+          type: boolean
+          description: True when a public random value (drand) is mixed in.
+        entries_shown:
+          type: boolean
+        listed:
+          type: boolean
+        winners:
+          type: array
+          nullable: true
+          items:
+            type: string
+          description: The winners by name, once drawn.
+        backups:
+          type: array
+          nullable: true
+          items:
+            type: string
+        prizes:
+          type: array
+          items:
+            type: string
+        proof:
+          allOf:
+          - $ref: '#/components/schemas/ProofLink'
+          nullable: true
+        certificate:
+          type: string
+          nullable: true
+          description: Opens the printable certificate, once drawn.
+        pictures:
+          $ref: '#/components/schemas/ScanPictures'
+        form:
+          type: string
+          description: The entry form the entries came from, if any.
+        replaced:
+          type: array
+          items:
+            type: object
+            properties:
+              place:
+                type: integer
+              at:
+                type: string
+                format: date-time
+              reason:
+                type: string
+                nullable: true
+    ScanPictures:
+      type: object
+      description: PNG pictures at public links. qr is the code alone; wide is 1200 x 630; tall is 1080 x 1920.
+        Each carries a QR code to the page.
+      properties:
+        qr:
+          type: string
+        wide:
+          type: string
+        tall:
+          type: string
+        card:
+          type: string
+    EntryForm:
+      type: object
+      properties:
+        id:
+          type: string
+        url:
+          type: string
+          description: The page people enter on.
+        status:
+          type: string
+          enum:
+          - open
+          - closed
+          - cancelled
+        title:
+          type: string
+        label:
+          type: string
+        entry_count:
+          type: integer
+        closes_at:
+          type: string
+          format: date-time
+        draw_at:
+          type: string
+          format: date-time
+        winner_count:
+          type: integer
+        backup_count:
+          type: integer
+        prizes:
+          type: array
+          items:
+            type: string
+        mixed:
+          type: boolean
+        entries_shown:
+          type: boolean
+        listed:
+          type: boolean
+        created:
+          type: string
+          format: date-time
+        draw:
+          type: object
+          nullable: true
+          description: The announced draw, once entries close.
+          properties:
+            id:
+              type: string
+            url:
+              type: string
+        note:
+          type: string
+          nullable: true
+        pictures:
+          $ref: '#/components/schemas/ScanPictures'
+        entries:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+                description: Given to the host only; used to remove the entry.
+              entry:
+                type: string

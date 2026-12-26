@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "qrandom-org"
-version = "0.3.0"
+version = "0.4.0"
 description = "Official Python client for QRandom: quantum random numbers with proofs anyone can check"
 readme = "README.md"
 requires-python = ">=3.8"

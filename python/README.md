@@ -34,12 +34,15 @@ Each of these returns a `Draw` with `result`, `source`, `time`, `proof_id` and `
 | `pick(items, count=1, unique=True)` | entries from your list; `"Ann*3"` gives Ann three chances |
 | `shuffle(items)` | the whole list in random order |
 | `strings(length=16, count=1, chars=None, digits=True, upper=True, lower=True)` | random text |
-| `uuids(count=1)` | version 4 UUIDs |
+| `uuids(count=1, version=4)` | UUIDs; `version=7` gives time-ordered ones, sorted |
 | `decimals(count=1, places=6)` | numbers from 0 up to, not including, 1 |
 | `bytes(count=32, format="hex")` | public bytes as hex or base64 text |
 | `teams(items, teams=None, size=None)` | `{"teams": [[...], [...]]}` |
 | `cards(count=1, decks=1, jokers=False)` | `["QH", "10S"]`, no card twice |
 | `sets(min, max, pick, sets=1, sort=False)` | lottery-style lines of numbers |
+| `gaussian(count=1, mean=0.0, sd=1.0, places=6)` | numbers from a normal distribution |
+| `seed(bits=32)` | `{"seed": "4000420895", "hex": "ee71941f", "bits": 32}`: a seed with a proof to cite |
+| `assign(items=None, n=None, arms=None, ratio=None, block=None)` | `{"assignments": [[1, "Control"], ...], "counts": {...}}` |
 
 Two more calls:
 
@@ -47,6 +50,86 @@ Two more calls:
 - `usage()` returns today's allowance and does not count as a request. After any call, `q.limit` and `q.remaining` hold the numbers from the response.
 
 The results of `bytes()` are published in the proof. Use `private_bytes()` for anything secret.
+
+## A seed and a study allocation you can cite
+
+```python
+seed = q.seed(31)                       # 31 bits fits R's set.seed() and Stata's set seed
+print(int(seed.result["seed"]), seed.proof_url)
+
+plan = q.assign(n=60, arms=["Drug", "Placebo"], ratio="2:1", block=6)
+for participant, arm in plan.result["assignments"]:
+    print(participant, arm)
+print(plan.proof_url)                   # the dated public record of the allocation
+```
+
+`assign()` uses permuted blocks: inside every block each arm appears in its ratio share, in a random order. Leave `block` out to put everyone in one block.
+
+## Announced draws
+
+An announced draw is a giveaway or raffle with its own public page: the entry list is locked and fingerprinted when the draw is made, the page counts down, the draw runs by itself at its time, and anyone with the link can check the result.
+
+```python
+draw = q.create_draw("Spring giveaway", ["Ann Lee", "Ben Ortiz", "Cara Singh"],
+                     winners=1, backups=1, draw_at="2027-01-15T18:00:00Z")
+print(draw["url"])                      # the page to share with entrants
+
+later = q.get_draw(draw["id"])
+print(later["status"], later["winners"], later["proof"])
+```
+
+| Method | Result |
+|---|---|
+| `create_draw(title, entries, winners=1, backups=0, draw_at=None, prizes=None, mix=None, show=True, tickets=False, once=False, listed=False)` | the draw as a dict: `id`, `url`, `status`, `winners`, `backups`, `proof` and more |
+| `get_draw(draw_id)` | one draw; `winners` holds the names once it has run |
+| `draws()` | your draws, newest first |
+| `delete_draw(draw_id)` | deletes a draw; its page keeps a short note that it existed |
+| `replace_winner(draw_id, place=1, reason=None)` | a winner did not claim: the next unused backup takes that place, and the page keeps the first result |
+| `list_draw(draw_id)` | puts the draw on the public draws page, for good |
+
+Once a draw has run, `draw["certificate"]` opens its printable certificate, and `draw["pictures"]` links four images: `card` (the winners), and `qr`, `wide` and `tall`, which carry a QR code to the draw page.
+
+### Entry forms
+
+An entry form is a page where people enter the draw themselves, from a link or a QR code. At the closing time it shuts by itself and its entries become the locked list of an announced draw.
+
+```python
+form = q.create_form("Spring fair raffle", "2027-01-15T18:00:00Z", winners=2, backups=1)
+print(form["url"])                      # where people enter
+print(form["pictures"]["tall"])         # a 1080 x 1920 picture with the QR code, to post or print
+
+later = q.get_form(form["id"])
+print(later["entry_count"], later["draw"])   # draw holds the id and page once entries close
+```
+
+| Method | Result |
+|---|---|
+| `create_form(title, closes_at, winners=1, backups=0, draw_at=None, label=None, prizes=None, mix=None, show=True, listed=False)` | the form as a dict: `id`, `url`, `status`, `pictures` (`qr`, `wide`, `tall`) and more |
+| `get_form(form_id)` | one form, with its entries; your own forms give a `key` for each entry |
+| `forms()` | your forms, newest first |
+| `remove_entry(form_id, key)` | removes one entry from an open form |
+| `cancel_form(form_id)` | cancels an open form: entries deleted, no draw |
+
+The draw runs ten minutes after closing unless you pass `draw_at`. No call adds or edits an entry: entrants add themselves, and the host can only remove one. Forms count toward the same 20 a day as draws.
+
+Leave `draw_at` out to draw at once. A draw set at least two minutes ahead mixes in a public random value that does not exist yet (`mix`), so not even QRandom can know the result early. `show=False` keeps the entry list off the public page. A draw is unlisted unless you pass `listed=True`, which puts it on the public draws page for good. Entrants can see when the same entries were used in more than one draw, and how many draws a host has made, cancelled and deleted. An account can set up 20 draws a day through the API.
+
+## Secrets, built on your machine
+
+These four build a secret locally and return plain text, not a `Draw`. Each makes one `private_bytes()` request, mixes the answer with randomness from your own operating system (HMAC-SHA256) and builds the secret from the mix. The secret itself is never sent anywhere, and there is no proof.
+
+| Method | Result |
+|---|---|
+| `password(length=20, lower=True, upper=True, digits=True, symbols=True, exclude="")` | a password with at least one character of every kind switched on |
+| `token(nbytes=32, format="hex", prefix="")` | an API token: `hex`, `base64url` or `base62`, with a prefix such as `"sk_"` |
+| `secret_key(kind="django")` | a framework secret: `django`, `flask`, `rails`, `laravel`, `symfony`, `express`, `nextauth`, `jwt256`, `jwt384`, `jwt512` |
+| `codes(count=10, length=12, group=4, chars="safe", prefix="")` | voucher codes, no two the same; `safe` leaves out look-alike characters |
+
+```python
+print(q.password(24))
+print(q.token(prefix="sk_live_"))
+print("SECRET_KEY='%s'" % q.secret_key("django"))
+```
 
 ## Checking a proof
 

@@ -1,6 +1,7 @@
 // Rebuilding an API answer from a proof, and catching a proof that was changed.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { shape, verify } from '../src/index.js';
 
@@ -23,6 +24,12 @@ test('shapes', () => {
   assert.deepEqual(shape(proof('api-cards', ints, [52, 53, 54], { jokers: true })), ['JOKER', 'JOKER', 'AS']);
   assert.deepEqual(shape(proof('api-sets', {}, [[5, 1], [9, 2]], { sort: true })), [[1, 5], [2, 9]]);
   assert.deepEqual(shape(proof('api-uuids', ints, Array.from({ length: 16 }, (_, i) => i), {})), ['00010203-0405-4607-8809-0a0b0c0d0e0f']);
+});
+
+test('shared vectors: gaussian, seed, assign, UUID version 7', () => {
+  const { cases } = JSON.parse(readFileSync(new URL('../../vectors/shape.json', import.meta.url)));
+  assert.ok(cases.length >= 16);
+  for (const c of cases) assert.deepEqual(shape(proof(c.tool, {}, c.result, c.ctx)), c.want, c.tool);
 });
 
 test('weighted pick', () => {

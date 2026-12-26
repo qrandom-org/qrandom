@@ -2,6 +2,17 @@
 
 Both packages share one version number.
 
+## 0.4.0
+
+- Three new calls, each with a proof: `gaussian()` (numbers from a normal distribution), `seed()` (one seed for a random number generator, to cite in a methods section) and `assign()` (participants allocated to study arms in permuted blocks, with an allocation ratio).
+- `uuids()` takes `version=7` (Python) or `{ version: 7 }` (JavaScript) for time-ordered UUIDs.
+- Announced draws: `create_draw()` / `createDraw()` sets up a giveaway with a public page, a locked entry list and a set draw time; `get_draw()`, `draws()` and `delete_draw()` read and manage them.
+- Entry forms: `create_form()` / `createForm()` opens a page where people enter themselves; the answer carries the entry link and pictures with a QR code (`qr`, `wide`, `tall`). `get_form()`, `forms()`, `remove_entry()`, `cancel_form()`.
+- Draws also give a `certificate` link and `pictures`; `replace_winner()` moves a backup up and `list_draw()` lists a draw publicly.
+- Secrets built on your own machine: `password()`, `token()`, `secret_key()` / `secretKey()` and `codes()`. Each fetches private bytes, mixes them with local randomness and builds the secret locally. The secret is never sent anywhere.
+- `shape()` and `verify(expect=...)` rebuild the new answers from a proof. [SPEC.md](SPEC.md) section 6 has the rules, including the fixed arithmetic that makes a Gaussian answer come out the same in every language, and [vectors/shape.json](vectors/shape.json) has shared test cases.
+- [openapi.yaml](openapi.yaml) describes the new endpoints. The [mcp](mcp/) connector gains `random_seed` and `assign_groups`.
+
 ## 0.3.0
 
 - `verify()` and the command line run a fifth check, `timestamp`: the batch's published fingerprints against their Bitcoin timestamp (OpenTimestamps), as the site's proof pages do. It reads one block header from a public block explorer (mempool.space by default; `explorer` sets another).

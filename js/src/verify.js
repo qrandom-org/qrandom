@@ -49,6 +49,49 @@ export async function fetchProof(proofId, { baseUrl = SITE, fetch: f = globalThi
   return body;
 }
 
+// ---- fixed rules for the gaussian, seed, assign and UUID v7 answers (SPEC.md, "Shaping rules").
+// Only + - * / and square root on doubles, in a fixed order, so every language gets the same bits.
+const LN2 = 0.6931471805599453, HALF_PI = 1.5707963267948966, SQRT2 = 1.4142135623730951;
+function lnUnit(n) {                    // natural log of n / 2^48, n from 1 to 2^48
+  let m = n, e = -48;
+  while (m >= 2) { m /= 2; e += 1; }
+  if (m > SQRT2) { m /= 2; e += 1; }
+  const s = (m - 1) / (m + 1), s2 = s * s;
+  let acc = 0;
+  for (let k = 25; k > 0; k -= 2) acc = acc * s2 + 1 / k;
+  return e * LN2 + 2 * s * acc;
+}
+function sinSmall(x) { const x2 = x * x; let acc = 0; for (let k = 19; k > 1; k -= 2) acc = (acc + 1) * (-x2 / (k * (k - 1))); return x * (acc + 1); }
+function cosSmall(x) { const x2 = x * x; let acc = 0; for (let k = 18; k > 0; k -= 2) acc = (acc + 1) * (-x2 / (k * (k - 1))); return acc + 1; }
+function cosTurn(b) {                   // cos(2 * pi * b / 2^48), b from 0 to 2^48 - 1
+  const Q = 2 ** 46, q = Math.floor(b / Q), t = (b - q * Q) / Q;
+  const far = t > 0.5, a = (far ? 1 - t : t) * HALF_PI;
+  const c = far ? sinSmall(a) : cosSmall(a), s = far ? cosSmall(a) : sinSmall(a);
+  return [c, -s, -c, s][q];
+}
+function gaussianFrom(r, mean, sd, places) {
+  const p = 10 ** places, out = [];
+  for (let i = 0; i + 1 < r.length; i += 2) out.push(Math.floor((mean + sd * (Math.sqrt(-2 * lnUnit(r[i] + 1)) * cosTurn(r[i + 1]))) * p + 0.5) / p);
+  return out;
+}
+function seedFrom(r, bits) {
+  let v = 0n;
+  for (const b of r) v = (v << 8n) | BigInt(b);
+  v >>= BigInt(8 * r.length - bits);
+  return { seed: v.toString(), hex: v.toString(16).padStart(Math.ceil(bits / 4), '0'), bits };
+}
+function uuid7From(b, ms) {
+  const x2 = v => v.toString(16).padStart(2, '0');
+  const h = ms.toString(16).padStart(12, '0') + x2(0x70 | (b[0] & 0x0f)) + x2(b[1]) + x2(0x80 | (b[2] & 0x3f)) + b.slice(3, 10).map(x2).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+function assignFrom(r, ids, arms, ratio, block) {
+  const unit = ratio.flatMap((w, a) => Array(w).fill(a)), slots = Array.from({ length: block }, (_, k) => unit[k % unit.length]);
+  const counts = Object.fromEntries(arms.map(a => [a, 0]));
+  const assignments = ids.map((who, p) => { const arm = arms[slots[r[Math.floor(p / block)][p % block]]]; counts[arm] += 1; return [who, arm]; });
+  return { assignments, counts };
+}
+
 /**
  * The developer API's answer rebuilt from a proof, or null when the proof is not an API call or
  * does not carry what is needed (a very long item list is stored as a fingerprint only).
@@ -79,6 +122,11 @@ export function shape(proof) {
         return typeof c.chars === 'string' && c.length > 0 ? out : null;
       }
       case 'uuids': {
+        if (String(c.format || '').startsWith('uuid7')) {
+          const out = [];
+          for (let k = 0; k < r.length; k += 10) out.push(uuid7From(r.slice(k, k + 10), c.ms));
+          return Number.isInteger(c.ms) ? out.sort() : null;
+        }
         const out = [];
         for (let k = 0; k < r.length; k += 16) {
           const b = r.slice(k, k + 16);
@@ -100,6 +148,12 @@ export function shape(proof) {
         return r.map(x => (x % per >= 52 ? 'JOKER' : RANKS[(x % per) % 13] + SUITS[Math.floor((x % per) / 13)]));
       }
       case 'sets': return c.sort ? r.map(s => [...s].sort((a, b) => a - b)) : r;
+      case 'gaussian': return typeof c.mean === 'number' && typeof c.sd === 'number' && Number.isInteger(c.places) ? gaussianFrom(r, c.mean, c.sd, c.places) : null;
+      case 'seed': return Number.isInteger(c.bits) ? seedFrom(r, c.bits) : null;
+      case 'assign': {
+        const ids = Array.isArray(c.items) ? c.items : Number.isInteger(c.n) ? Array.from({ length: c.n }, (_, i) => i + 1) : null;
+        return ids && Array.isArray(c.arms) && Array.isArray(c.ratio) && c.block > 0 ? assignFrom(r, ids, c.arms, c.ratio, c.block) : null;
+      }
       default: return null;
     }
   } catch (_) {

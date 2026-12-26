@@ -1,10 +1,12 @@
 """Client for the QRandom developer API (https://www.qrandom.org/developers/)."""
+import hashlib
 import json
 import os
 import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import local as _local
 from . import verify as _verify
 
 SITE = "https://www.qrandom.org"
@@ -94,7 +96,17 @@ class QRandom:
         url = "%s/api/v1/%s" % (self.base_url, what)
         if clean:
             url += "?" + urllib.parse.urlencode(clean)
-        req = urllib.request.Request(url, headers={"x-api-key": self.api_key, "user-agent": USER_AGENT, "accept": "application/json"})
+        return self._send("GET", url)
+
+    def _send(self, method, url, body=None):
+        if not self.api_key:
+            raise QRandomError(0, "no API key: pass api_key or set QRANDOM_KEY")
+        headers = {"x-api-key": self.api_key, "user-agent": USER_AGENT, "accept": "application/json"}
+        data = None
+        if body is not None:
+            data, headers["content-type"] = json.dumps(body).encode(), "application/json"
+            headers["x-amz-content-sha256"] = hashlib.sha256(data).hexdigest()      # the site's CDN only passes a body that carries its fingerprint
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 self._limits(r.headers)
@@ -146,9 +158,9 @@ class QRandom:
             return self._draw("strings", length=length, count=count, chars=chars)
         return self._draw("strings", length=length, count=count, digits=digits, upper=upper, lower=lower)
 
-    def uuids(self, count=1):
-        """Version 4 UUIDs."""
-        return self._draw("uuids", count=count)
+    def uuids(self, count=1, version=4):
+        """UUIDs. version=7 gives time-ordered ones (RFC 9562), sorted; the default is version 4."""
+        return self._draw("uuids", count=count, version=version)
 
     def decimals(self, count=1, places=6):
         """Numbers from 0 up to, but not including, 1, with the given number of decimal places."""
@@ -169,6 +181,151 @@ class QRandom:
     def sets(self, min, max, pick, sets=1, sort=False):  # noqa: A002
         """Several sets of numbers, no repeats inside a set: lottery-style lines."""
         return self._draw("sets", min=min, max=max, pick=pick, sets=sets, sort=sort)
+
+    def gaussian(self, count=1, mean=0.0, sd=1.0, places=6):
+        """Numbers from a normal distribution with the given mean and standard deviation."""
+        return self._draw("gaussian", count=count, mean=mean, sd=sd, places=places)
+
+    def seed(self, bits=32):
+        """One seed for a random number generator, with a proof to cite. The result holds the seed
+        as decimal text ("seed"), as hex ("hex") and its size ("bits"). R and Stata take 31 bits."""
+        return self._draw("seed", bits=bits)
+
+    def assign(self, items=None, n=None, arms=None, ratio=None, block=None):
+        """Random assignment to study arms. Give the participants as items, or n to number them 1 to n.
+
+        arms   names of the arms; default Treatment and Control.
+        ratio  allocation ratio, one number per arm: "2:1" or [2, 1].
+        block  block size, a multiple of the ratio numbers added up. Left out: one block for everyone.
+        """
+        if isinstance(ratio, (list, tuple)):
+            ratio = ":".join(str(int(w)) for w in ratio)
+        return self._draw("assign", items=_items(items) if items is not None else None, n=n,
+                          arms=_items(arms) if arms is not None else None, ratio=ratio, block=block)
+
+    # ---- announced draws: a public page, entries locked, run at a set time
+    def create_draw(self, title, entries, winners=1, backups=0, draw_at=None, prizes=None, mix=None, show=True, tickets=False, once=False, listed=False):
+        """Set up an announced draw and get its public page. Returns the draw as a dict: id, url, status,
+        winners (names, once drawn), backups, proof and more.
+
+        entries  the entry list. It is locked and fingerprinted the moment the draw is made.
+        draw_at  when to draw: a datetime or ISO text, in UTC unless it carries an offset. Left out, the draw runs now.
+        mix      mix in a public random value that does not exist yet (drand). On by default for a draw set
+                 at least two minutes ahead; then not even QRandom can know the result early.
+        show     False keeps the entry list off the public page; winners are always shown.
+        tickets  True reads "Ann*3" as three tickets for Ann. once: nobody wins twice.
+        listed   True puts the draw on the public draws page. This cannot be undone. Left out, only people with the link find it.
+        """
+        body = {"title": title, "entries": [str(x) for x in entries], "winners": winners, "backups": backups, "show": show}
+        if draw_at is not None:
+            body["draw_at"] = draw_at.isoformat() if hasattr(draw_at, "isoformat") else str(draw_at)
+        if prizes:
+            body["prizes"] = list(prizes)
+        if mix is not None:
+            body["mix"] = bool(mix)
+        if tickets:
+            body["tickets"] = True
+        if once:
+            body["once"] = True
+        if listed:
+            body["listed"] = True
+        return self._send("POST", "%s/api/v1/draws" % self.base_url, body)
+
+    def get_draw(self, draw_id):
+        """An announced draw by id: its status, and the winners once it has run."""
+        return self._send("GET", "%s/api/v1/draws/%s" % (self.base_url, urllib.parse.quote(str(draw_id).strip().rstrip("/").split("/")[-1])))
+
+    def draws(self):
+        """Your announced draws, newest first."""
+        return self._send("GET", "%s/api/v1/draws" % self.base_url)["draws"]
+
+    def delete_draw(self, draw_id):
+        """Delete an announced draw. Its page then shows a short note that it existed and was deleted."""
+        return self._send("DELETE", "%s/api/v1/draws/%s" % (self.base_url, urllib.parse.quote(str(draw_id).strip().rstrip("/").split("/")[-1])))
+
+    def replace_winner(self, draw_id, place=1, reason=None):
+        """A winner did not claim: the next unused backup takes that place (1 is the first winner).
+
+        The draw's page keeps the first result, struck through, with the time and your reason.
+        """
+        body = {"place": int(place)}
+        if reason:
+            body["reason"] = str(reason)
+        return self._send("POST", "%s/api/v1/draws/%s/replace-winner" % (self.base_url, self._one_id(draw_id)), body)
+
+    def list_draw(self, draw_id):
+        """Put a draw on the public draws page. This cannot be undone."""
+        return self._send("POST", "%s/api/v1/draws/%s/list" % (self.base_url, self._one_id(draw_id)), {})
+
+    @staticmethod
+    def _one_id(value):
+        text = str(value).strip().rstrip("/")
+        return urllib.parse.quote(text.split("f=")[-1] if "f=" in text else text.split("/")[-1].split("#")[0])
+
+    # ---- entry forms: people add themselves from a link or a QR code until the closing time
+    def create_form(self, title, closes_at, winners=1, backups=0, draw_at=None, label=None, prizes=None, mix=None, show=True, listed=False):
+        """Open an entry form and return it as a dict: id, url (the page people enter on), pictures (qr, wide, tall), status and more.
+
+        closes_at  when entries close: an ISO time or a datetime, a few minutes to three months ahead. The form then shuts by
+                   itself and its entries, in the order they arrived, become the locked list of an announced draw.
+        draw_at    when that draw runs: the closing time itself, or one minute to 30 days after it. Left out, ten minutes after.
+        label      the words above the entry box, such as "Your name".
+        mix        False turns off mixing in a public random value (on by default when the draw is at least a minute after closing).
+        show       False keeps the entry list off the public pages. listed True puts the draw on the public draws page.
+
+        Nothing in the API adds or edits an entry: entrants add themselves, and you can only remove one (remove_entry).
+        """
+        iso = lambda t: t.isoformat() if hasattr(t, "isoformat") else str(t)
+        body = {"title": title, "closes_at": iso(closes_at), "winners": int(winners), "backups": int(backups), "show": bool(show)}
+        if draw_at is not None:
+            body["draw_at"] = iso(draw_at)
+        if label:
+            body["label"] = str(label)
+        if prizes:
+            body["prizes"] = list(prizes)
+        if mix is not None:
+            body["mix"] = bool(mix)
+        if listed:
+            body["listed"] = True
+        return self._send("POST", "%s/api/v1/forms" % self.base_url, body)
+
+    def get_form(self, form_id):
+        """An entry form by id: its status and count, the entries (with a key each when it is yours), and its draw once closed."""
+        return self._send("GET", "%s/api/v1/forms/%s" % (self.base_url, self._one_id(form_id)))
+
+    def forms(self):
+        """Your entry forms, newest first."""
+        return self._send("GET", "%s/api/v1/forms" % self.base_url)["forms"]
+
+    def cancel_form(self, form_id):
+        """Cancel an open entry form: its entries are deleted and no draw runs. On a closed form, removes it from your list."""
+        return self._send("DELETE", "%s/api/v1/forms/%s" % (self.base_url, self._one_id(form_id)))
+
+    def remove_entry(self, form_id, key):
+        """Remove one entry from an open form, by the key get_form gives for it."""
+        return self._send("DELETE", "%s/api/v1/forms/%s/entries/%s" % (self.base_url, self._one_id(form_id), urllib.parse.quote(str(key))))
+
+    # ---- secrets, built on this machine (see qrandom_org.local). Nothing made here is sent anywhere.
+    def _mixer(self):
+        return _local.Mixer(bytes.fromhex(self.private_bytes(64).result))
+
+    def password(self, length=20, lower=True, upper=True, digits=True, symbols=True, exclude=""):
+        """A password with at least one character of every kind switched on. One API request."""
+        return _local.password(self._mixer(), length, lower, upper, digits, symbols, exclude)
+
+    def token(self, nbytes=32, format="hex", prefix=""):  # noqa: A002
+        """An API token or session secret: hex, base64url or base62, with an optional prefix such as "sk_"."""
+        return _local.token(self._mixer(), nbytes, format, prefix)
+
+    def secret_key(self, kind="django"):
+        """A framework secret in the form the framework expects: django, flask, rails, laravel,
+        symfony, express, nextauth, jwt256, jwt384 or jwt512."""
+        return _local.secret_key(self._mixer(), kind)
+
+    def codes(self, count=10, length=12, group=4, chars="safe", prefix=""):
+        """Voucher or coupon codes, no two the same. chars: safe (no look-alikes), alnum, letters,
+        digits, or your own characters."""
+        return _local.codes(self._mixer(), count, length, group, chars, prefix)
 
     # ---- no proof
     def private_bytes(self, count=32, format="hex"):  # noqa: A002

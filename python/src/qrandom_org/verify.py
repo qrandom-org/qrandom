@@ -27,7 +27,7 @@ import urllib.error
 import urllib.request
 import uuid
 
-from . import engine
+from . import engine, shapes
 from .ots import read_timestamp
 
 SITE = "https://www.qrandom.org"
@@ -149,6 +149,8 @@ def shape(proof):
         if what == "strings":
             chars, n = c["chars"], c["length"]
             return ["".join(chars[i] for i in r[k:k + n]) for k in range(0, len(r), n)]
+        if what == "uuids" and str(c.get("format", "")).startswith("uuid7"):
+            return sorted(shapes.uuid7(r[k:k + 10], c["ms"]) for k in range(0, len(r), 10))
         if what == "uuids":
             out = []
             for k in range(0, len(r), 16):
@@ -170,6 +172,13 @@ def shape(proof):
             return ["JOKER" if x % per >= 52 else _RANKS[x % per % 13] + _SUITS[x % per // 13] for x in r]
         if what == "sets":
             return [sorted(s) for s in r] if c.get("sort") else r
+        if what == "gaussian":
+            return shapes.gaussian(r, float(c["mean"]), float(c["sd"]), c["places"])
+        if what == "seed":
+            return shapes.seed(r, c["bits"])
+        if what == "assign":
+            ids = c["items"] if "items" in c else list(range(1, c["n"] + 1))
+            return shapes.assign(r, ids, c["arms"], c["ratio"], c["block"])
     except (KeyError, TypeError, IndexError):
         return None
     return None

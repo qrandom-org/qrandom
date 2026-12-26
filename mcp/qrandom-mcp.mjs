@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline';
 
 const BASE = process.env.QRANDOM_BASE_URL || 'https://www.qrandom.org';
 const KEY = process.env.QRANDOM_API_KEY || process.env.QRANDOM_KEY || '';
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 const int = (description, extra = {}) => ({ type: 'integer', description, ...extra });
 const list = { type: 'array', items: { type: 'string', maxLength: 120 }, minItems: 1, maxItems: 1000 };
@@ -25,6 +25,11 @@ const TOOLS = [
     path: '/api/v1/pick', q: a => ({ items: a.items.join('\n'), count: a.count ?? 1, unique: a.unique ?? true }) },
   { name: 'shuffle_list', description: 'Put a list in random order with the QRandom quantum source.',
     inputSchema: { type: 'object', required: ['items'], properties: { items: { ...list, description: 'The entries' } } }, path: '/api/v1/shuffle', q: a => ({ items: a.items.join('\n') }) },
+  { name: 'random_seed', description: 'Get one seed for a random number generator from the QRandom quantum source, with a public proof link to cite in a paper or a methods section.',
+    inputSchema: { type: 'object', properties: { bits: int('Size of the seed in bits, 8 to 256. Use 31 for R and Stata.', { default: 32 }) } }, path: '/api/v1/seed', q: a => ({ bits: a.bits || 32 }) },
+  { name: 'assign_groups', description: 'Randomly assign participants to study arms or groups in permuted blocks with the QRandom quantum source, for example a randomized trial or an A/B test. Returns a public proof link that records the allocation.',
+    inputSchema: { type: 'object', properties: { items: { ...list, description: 'The participants. Give this or n.' }, n: int('How many participants, numbered 1 to n. Give this or items.'), arms: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 20, description: 'Names of the arms. Default: Treatment and Control.' }, ratio: { type: 'string', description: 'Allocation ratio, one whole number per arm, such as 2:1. Equal when left out.' }, block: int('Block size, a multiple of the ratio numbers added up. Left out: one block for everyone.') } },
+    path: '/api/v1/assign', q: a => ({ ...(a.items ? { items: a.items.join('\n') } : { n: a.n }), ...(a.arms ? { arms: a.arms.join('\n') } : {}), ...(a.ratio ? { ratio: a.ratio } : {}), ...(a.block ? { block: a.block } : {}) }) },
   { name: 'check_proof', description: 'Fetch the public proof record of an earlier QRandom result by its proof id, to show what was drawn and when.',
     inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string', description: 'The proof id, such as HGMYGWR76R7L' } } }, path: '/api/proof', q: a => ({ id: String(a.id).trim().toUpperCase() }), open: true },
   { name: 'usage', description: "Show how many of today's QRandom API requests are used and left for this key.", inputSchema: { type: 'object', properties: {} }, path: '/api/v1/usage', q: () => ({}) },

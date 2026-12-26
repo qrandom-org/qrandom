@@ -36,12 +36,15 @@ Each of these resolves to a `Draw` with `result`, `source`, `time`, `proofId` an
 | `pick(items, { count = 1, unique = true })` | entries from your list; `'Ann*3'` gives Ann three chances |
 | `shuffle(items)` | the whole list in random order |
 | `strings({ length = 16, count = 1, chars, digits, upper, lower })` | random text |
-| `uuids(count = 1)` | version 4 UUIDs |
+| `uuids(count = 1, { version = 4 })` | UUIDs; `version: 7` gives time-ordered ones, sorted |
 | `decimals({ count = 1, places = 6 })` | numbers from 0 up to, not including, 1 |
 | `bytes({ count = 32, format = 'hex' })` | public bytes as hex or base64 text |
 | `teams(items, { teams, size })` | `{ teams: [[...], [...]] }` |
 | `cards({ count = 1, decks = 1, jokers = false })` | `['QH', '10S']`, no card twice |
 | `sets(min, max, pick, { sets = 1, sort = false })` | lottery-style lines of numbers |
+| `gaussian({ count = 1, mean = 0, sd = 1, places = 6 })` | numbers from a normal distribution |
+| `seed(bits = 32)` | `{ seed: '4000420895', hex: 'ee71941f', bits: 32 }`: a seed with a proof to cite |
+| `assign({ items, n, arms, ratio, block })` | `{ assignments: [[1, 'Control'], ...], counts: {...} }` |
 
 Two more calls:
 
@@ -49,6 +52,87 @@ Two more calls:
 - `usage()` resolves to today's allowance and does not count as a request. After any call, `q.limit` and `q.remaining` hold the numbers from the response.
 
 The results of `bytes()` are published in the proof. Use `privateBytes()` for anything secret.
+
+## A seed and a study allocation you can cite
+
+```js
+const seed = await q.seed(31);          // 31 bits fits R's set.seed() and Stata's set seed
+console.log(Number(seed.result.seed), seed.proofUrl);
+
+const plan = await q.assign({ n: 60, arms: ['Drug', 'Placebo'], ratio: '2:1', block: 6 });
+for (const [participant, arm] of plan.result.assignments) console.log(participant, arm);
+console.log(plan.proofUrl);             // the dated public record of the allocation
+```
+
+`assign()` uses permuted blocks: inside every block each arm appears in its ratio share, in a random order. Leave `block` out to put everyone in one block. A seed larger than 53 bits does not fit a JavaScript number: use `BigInt(seed.result.seed)`.
+
+## Announced draws
+
+An announced draw is a giveaway or raffle with its own public page: the entry list is locked and fingerprinted when the draw is made, the page counts down, the draw runs by itself at its time, and anyone with the link can check the result.
+
+```js
+const draw = await q.createDraw({
+  title: 'Spring giveaway', entries: ['Ann Lee', 'Ben Ortiz', 'Cara Singh'],
+  winners: 1, backups: 1, drawAt: '2027-01-15T18:00:00Z',
+});
+console.log(draw.url);                  // the page to share with entrants
+
+const later = await q.getDraw(draw.id);
+console.log(later.status, later.winners, later.proof);
+```
+
+| Method | Result |
+|---|---|
+| `createDraw({ title, entries, winners = 1, backups = 0, drawAt, prizes, mix, show = true, tickets, once, listed })` | the draw: `id`, `url`, `status`, `winners`, `backups`, `proof` and more |
+| `getDraw(drawId)` | one draw; `winners` holds the names once it has run |
+| `draws()` | your draws, newest first |
+| `deleteDraw(drawId)` | deletes a draw; its page keeps a short note that it existed |
+| `replaceWinner(drawId, { place = 1, reason })` | a winner did not claim: the next unused backup takes that place, and the page keeps the first result |
+| `listDraw(drawId)` | puts the draw on the public draws page, for good |
+
+Once a draw has run, `draw.certificate` opens its printable certificate, and `draw.pictures` links four images: `card` (the winners), and `qr`, `wide` and `tall`, which carry a QR code to the draw page.
+
+### Entry forms
+
+An entry form is a page where people enter the draw themselves, from a link or a QR code. At the closing time it shuts by itself and its entries become the locked list of an announced draw.
+
+```js
+const form = await q.createForm({ title: 'Spring fair raffle', closesAt: '2027-01-15T18:00:00Z', winners: 2, backups: 1 });
+console.log(form.url);                  // where people enter
+console.log(form.pictures.tall);        // a 1080 x 1920 picture with the QR code, to post or print
+
+const later = await q.getForm(form.id);
+console.log(later.entry_count, later.draw);   // draw holds the id and page once entries close
+```
+
+| Method | Result |
+|---|---|
+| `createForm({ title, closesAt, winners = 1, backups = 0, drawAt, label, prizes, mix, show = true, listed })` | the form: `id`, `url`, `status`, `pictures` (`qr`, `wide`, `tall`) and more |
+| `getForm(formId)` | one form, with its entries; your own forms give a `key` for each entry |
+| `forms()` | your forms, newest first |
+| `removeEntry(formId, key)` | removes one entry from an open form |
+| `cancelForm(formId)` | cancels an open form: entries deleted, no draw |
+
+The draw runs ten minutes after closing unless you pass `drawAt`. No call adds or edits an entry: entrants add themselves, and the host can only remove one. Forms count toward the same 20 a day as draws.
+
+Leave `drawAt` out to draw at once. A draw set at least two minutes ahead mixes in a public random value that does not exist yet (`mix`), so not even QRandom can know the result early. `show: false` keeps the entry list off the public page. A draw is unlisted unless you pass `listed: true`, which puts it on the public draws page for good. Entrants can see when the same entries were used in more than one draw, and how many draws a host has made, cancelled and deleted. An account can set up 20 draws a day through the API.
+
+## Secrets, built on your machine
+
+These four build a secret locally and resolve to plain text, not a `Draw`. Each makes one `privateBytes()` request, mixes the answer with randomness from your own machine (HMAC-SHA256) and builds the secret from the mix. The secret itself is never sent anywhere, and there is no proof.
+
+| Method | Result |
+|---|---|
+| `password({ length = 20, lower, upper, digits, symbols, exclude })` | a password with at least one character of every kind switched on |
+| `token({ bytes = 32, format = 'hex', prefix })` | an API token: `hex`, `base64url` or `base62`, with a prefix such as `'sk_'` |
+| `secretKey(kind = 'django')` | a framework secret: `django`, `flask`, `rails`, `laravel`, `symfony`, `express`, `nextauth`, `jwt256`, `jwt384`, `jwt512` |
+| `codes({ count = 10, length = 12, group = 4, chars = 'safe', prefix })` | voucher codes, no two the same; `safe` leaves out look-alike characters |
+
+```js
+console.log(await q.password({ length: 24 }));
+console.log(await q.token({ prefix: 'sk_live_' }));
+console.log(`SECRET_KEY='${await q.secretKey('django')}'`);
+```
 
 ## Checking a proof
 

@@ -34,6 +34,8 @@ The key can also be given as `QRANDOM_KEY`, the name the Python and JavaScript l
 | `roll_dice` | Dice in notation such as `2d6` or `1d20+2d6` |
 | `pick_from_list` | One or more entries from a list |
 | `shuffle_list` | A list in random order |
+| `random_seed` | One seed for a random number generator, with a proof to cite |
+| `assign_groups` | Participants allocated to study arms, in blocks and by ratio |
 | `check_proof` | The public record of an earlier result, by its proof id. Needs no key |
 | `usage` | How many of today's requests are used and left |
 

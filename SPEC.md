@@ -155,10 +155,26 @@ A proof stores what the engine produced: numbers and indexes. The developer API 
 | `api-teams` | `result` is the list shuffled, as indexes into `ctx.items`. Deal them one at a time to team 1, 2, ... `ctx.teams` and round again. |
 | `api-cards` | With `per` = 54 if `ctx.jokers` else 52 and `n = value mod per`: 52 and 53 are `JOKER`; otherwise rank `A 2 3 4 5 6 7 8 9 10 J Q K` at `n mod 13` and suit `S H D C` at `n div 13`. |
 | `api-sets` | `result` as it is, each set sorted ascending when `ctx.sort` is true. |
+| `api-uuids` with `ctx.format` starting `uuid7` | Each run of 10 values is one UUID's random part. See below. |
+| `api-gaussian` | Each pair of values gives one number. See below. |
+| `api-seed` | The values are bytes. Read them as one number, first byte first, and shift right by `8 * count - ctx.bits` to drop the extra low bits. The answer is `{"seed": the number in decimal as text, "hex": the number in hex padded to ceil(bits / 4) digits, "bits": ctx.bits}`. |
+| `api-assign` | `result` holds one shuffled block per list. See below. |
 
 **Weighted picks.** Each entry holds as many tickets as its weight, in list order, so ticket `t` belongs to the entry whose run of tickets contains `t`. Without `unique`, each value in `result` is a ticket and the answer is its owner. With `unique`, `result` is every ticket in shuffled order; walk it, keep each owner the first time it appears, and take the first `ctx.count` owners.
 
 **Long lists.** When a list is too long to store in the proof, `ctx` holds `items_count` and `items_sha256` in place of `items`: the SHA-256 of the entries joined by line feeds (for a weighted pick, each entry written as `name*weight`). The answer cannot be rebuilt from the proof alone then, but anyone holding the list can confirm it is the one that was used.
+
+**UUID version 7.** With bytes `b[0]` to `b[9]` and `ctx.ms` (the time of the call in milliseconds), the 32 hex digits are: `ctx.ms` as 12 digits, then the bytes `0x70 | (b[0] & 0x0f)`, `b[1]`, `0x80 | (b[2] & 0x3f)`, `b[3]` ... `b[9]`. The answer lists the UUIDs sorted as text, so a batch is in order.
+
+**Gaussian.** The values are 48-bit numbers. For each pair `(a, b)`: `z = sqrt(-2 * ln((a + 1) / 2^48)) * cos(2 * pi * b / 2^48)` (Box-Muller), and the answer is `floor((ctx.mean + ctx.sd * z) * 10^ctx.places + 0.5) / 10^ctx.places`. A library `log` or `cos` can differ in the last bit from one machine to the next, which would change a rounded digit now and then. So both are computed with IEEE 754 double arithmetic only (`+ - * /` and square root), in this fixed order:
+
+- `ln(n / 2^48)` for whole `n` from 1 to 2^48: start with `m = n`, `e = -48`. While `m >= 2`: halve `m`, add 1 to `e`. If `m > 1.4142135623730951`: halve `m`, add 1 to `e`. With `s = (m - 1) / (m + 1)` and `s2 = s * s`, run `acc = acc * s2 + 1 / k` for `k = 25, 23, ... 1` starting from `acc = 0`. The logarithm is `e * 0.6931471805599453 + 2 * s * acc`.
+- `cos(2 * pi * b / 2^48)`: `q = b div 2^46`, `t = (b mod 2^46) / 2^46`. If `t > 0.5` then `c = sin((1 - t) * h)` and `s = cos((1 - t) * h)`, else `c = cos(t * h)` and `s = sin(t * h)`, with `h = 1.5707963267948966`. The cosine is `c`, `-s`, `-c` or `s` for `q` = 0, 1, 2, 3.
+- `sin(x)` and `cos(x)` for `x` from 0 to pi / 4: with `x2 = x * x`, run `acc = (acc + 1) * (-x2 / (k * (k - 1)))` starting from `acc = 0`, for `k = 19, 17, ... 3` (sine) or `k = 18, 16, ... 2` (cosine). The sine is `x * (acc + 1)`, the cosine `acc + 1`.
+
+[vectors/shape.json](vectors/shape.json) has worked cases, edge values included. The Python and JavaScript libraries give the same digits on all of them.
+
+**Assign.** `ctx.arms` names the arms, `ctx.ratio` holds one whole number per arm and `ctx.block` is the block size. The participants are `ctx.items`, or the numbers 1 to `ctx.n`. Write the arm indexes out by ratio (for arms A and B at 2:1: `0, 0, 1`) and repeat that run to fill a block: these are the block's slots. `result` holds one list per block, a shuffle of `0` to `block - 1`. Participant `p` (counting from 0) is in block `p div block` at place `p mod block`, and gets the arm in slot `result[p div block][p mod block]`. A last block that is not full leaves its remaining places unused. The answer is `{"assignments": [[participant, arm], ...], "counts": {arm: how many}}`.
 
 ## 7. What a proof does and does not show
 

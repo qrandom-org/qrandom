@@ -1,5 +1,7 @@
 """Rebuilding an API answer from a proof, and catching a proof that was changed."""
 import hashlib
+import json
+import os
 import unittest
 
 from qrandom_org import shape, verify
@@ -11,6 +13,14 @@ def proof(tool, spec, result, ctx=None, data=b""):
 
 
 class Shape(unittest.TestCase):
+    def test_shared_vectors(self):
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "vectors", "shape.json")
+        with open(path, encoding="utf-8") as f:
+            cases = json.load(f)["cases"]
+        self.assertGreaterEqual(len(cases), 16)
+        for c in cases:
+            self.assertEqual(shape(proof(c["tool"], {}, c["result"], c["ctx"])), c["want"], c["tool"])
+
     def test_shapes(self):
         ints = {"op": "ints", "lo": 0, "hi": 9, "count": 1, "unique": False}
         self.assertEqual(shape(proof("api-coin", ints, [1, 0])), ["heads", "tails"])
