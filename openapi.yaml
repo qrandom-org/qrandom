@@ -1688,8 +1688,8 @@ paths:
   /api/v1/draws/{id}/replace-winner:
     post:
       operationId: replaceWinner
-      summary: Move a backup winner up
-      description: 'A winner did not claim: the next unused backup takes that place. The page keeps the first result.'
+      summary: Replace a winner with the next backup
+      description: 'The next unused backup takes that place. A reason is required. The page keeps the first result and shows the reason.'
       tags:
       - Announced draws
       parameters:
@@ -1706,6 +1706,8 @@ paths:
           application/json:
             schema:
               type: object
+              required:
+              - reason
               properties:
                 place:
                   type: integer
@@ -1714,7 +1716,9 @@ paths:
                   description: 1 for the first winner.
                 reason:
                   type: string
+                  minLength: 3
                   maxLength: 140
+                  description: Why the winner is replaced, such as "Did not claim the prize in time". Shown on the draw's page.
       responses:
         '200':
           description: The draw.
@@ -1829,6 +1833,10 @@ paths:
                 listed:
                   type: boolean
                   default: false
+                confirm_email:
+                  type: boolean
+                  default: false
+                  description: True asks each entrant for an email address and sends it a code to finish the entry. One entry per address. Addresses are never public.
       responses:
         '200':
           description: The form. Its url is the page people enter on.
@@ -2299,6 +2307,18 @@ components:
           nullable: true
           items:
             type: string
+        winner_emails:
+          type: array
+          items:
+            type: string
+            nullable: true
+          description: Only on your own draw from a form with confirm_email, once drawn. The winners' confirmed addresses, in the same order as winners.
+        backup_emails:
+          type: array
+          items:
+            type: string
+            nullable: true
+          description: As winner_emails, for the backups.
         prizes:
           type: array
           items:
@@ -2382,6 +2402,9 @@ components:
           type: boolean
         listed:
           type: boolean
+        confirm_email:
+          type: boolean
+          description: True when entrants confirm an email address to enter.
         created:
           type: string
           format: date-time

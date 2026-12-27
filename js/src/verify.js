@@ -14,6 +14,12 @@
 // Bitcoin block explorer. It is "waiting" until the timestamp reaches Bitcoin (a few hours after
 // the batch is committed) or when the explorer cannot be reached. A waiting step is not counted:
 // it never turns a good report into a failed or pending one. Pass timestamp: false to skip it.
+//   6. the batch committed next carries the fingerprint of this batch's lock-in record (its "prev"
+//      entry), so the record cannot be changed or removed without the next one failing to match.
+// Step 6 reads only files from the site. It is "waiting", and not counted, for the newest batch
+// (nothing follows it yet). A batch committed before the records were chained is looked up in the
+// list of earlier records (data/commit/anchor.json), whose fingerprint the first chained batch
+// carries. Pass chain: false to skip it.
 
 import { ByteSource, ENGINE_VERSION, hexToBytes, run, sha256Hex } from './engine.js';
 import { readTimestamp } from './ots.js';
@@ -27,7 +33,8 @@ const drain = r => r.arrayBuffer().catch(() => {});   // read an answer we will 
 
 /**
  * The outcome of checking a proof: state is "ok", "pending" (nothing failed, data not public yet) or "failed".
- * A check in the "waiting" state (the Bitcoin timestamp, before it can be confirmed) is listed but not counted.
+ * A check in the "waiting" state (the Bitcoin timestamp before it can be confirmed, or the link from the next batch
+ * before there is one) is listed but not counted.
  */
 export class Report {
   constructor(proofId, checks) { this.proofId = proofId; this.checks = checks; }
@@ -194,14 +201,74 @@ async function timestampCheck(batch, record, { base, f, explorer }) {
   }
 }
 
+// The id of the batch committed after this one, null when there is none yet. Read from the published day lists.
+async function nextBatch(batch, base, f) {
+  const dayList = async day => {
+    const r = await f(`${base}/data/commit/day/${day}.json`);
+    if (r.status === 403 || r.status === 404) { await drain(r); return []; }
+    if (!r.ok) { await drain(r); throw new Error(`the site answered ${r.status}`); }
+    return ((await r.json()).batches || []).map(b => b.batch).sort();
+  };
+  const day = batch.slice(0, 8), here = await dayList(day), i = here.indexOf(batch);
+  if (i < 0) return null;
+  if (i < here.length - 1) return here[i + 1];
+  const r = await f(`${base}/data/commit/recent.json`);
+  if (!r.ok) { await drain(r); throw new Error(`the site answered ${r.status}`); }
+  const later = ((await r.json()).days || []).map(d => d.day).filter(d => d > day).sort()[0];
+  return later ? ((await dayList(later))[0] || null) : null;
+}
+
+// A batch from before the chain: its record must be in the list of earlier records that the first chained batch carries.
+async function sealedByList(batch, record, { base, f }) {
+  const older = ['waiting', `Batch ${batch} was committed before lock-in records were chained. It rests on its own timestamp.`];
+  let raw, list, first, head;
+  try {
+    const r = await f(`${base}/data/commit/anchor.json`);
+    if (r.status === 403 || r.status === 404) { await drain(r); return older; }
+    if (!r.ok) { await drain(r); throw new Error(`the site answered ${r.status}`); }
+    raw = new Uint8Array(await r.arrayBuffer());
+    list = JSON.parse(new TextDecoder().decode(raw));
+    first = await nextBatch(list.through, base, f);
+    if (first === null) return older;
+    const h = await f(`${base}/data/commit/${first}.json`);
+    if (!h.ok) { await drain(h); throw new Error(`the site answered ${h.status}`); }
+    head = await h.json();
+  } catch (e) {
+    return ['waiting', `The list of earlier lock-in records could not be read: ${e.message}.`];
+  }
+  if (!head.anchor) return older;
+  if (head.anchor.sha256 !== await sha256Hex(raw) || !head.prev || head.prev.batch !== list.through) return ['failed', `The list of earlier lock-in records does not match the fingerprint that batch ${first}, the first in the chain, carries.`];
+  const row = (list.files || []).find(x => x[0] === batch);
+  if (row && row[1] === await sha256Hex(record)) return ['ok', `Batch ${batch} is older than the chain. Its lock-in record is in the list of the ${list.n} earlier records, and batch ${first}, the first in the chain, carries that list's fingerprint.`];
+  return ['failed', `The list of earlier lock-in records does not hold the fingerprint of batch ${batch} as published now.`];
+}
+
+// Step 6 for one batch: the next batch's lock-in record must carry this record's SHA-256.
+export async function chainCheck(batch, record, { base, f }) {
+  let next, prev;
+  try {
+    next = await nextBatch(batch, base, f);
+    if (next === null) return ['waiting', `No later batch has sealed the lock-in record of batch ${batch} yet. The next batch is committed within minutes.`];
+    const r = await f(`${base}/data/commit/${next}.json`);
+    if (!r.ok) { await drain(r); throw new Error(`the site answered ${r.status}`); }
+    prev = (await r.json()).prev;
+  } catch (e) {
+    return ['waiting', `The batch after ${batch} could not be read to check the link: ${e.message}.`];
+  }
+  if (!prev) return sealedByList(batch, record, { base, f });
+  if (prev.batch === batch && prev.sha256 === await sha256Hex(record)) return ['ok', `The next batch, ${next}, carries the fingerprint of the lock-in record of batch ${batch}.`];
+  return ['failed', `The next batch, ${next}, does not carry the fingerprint of the lock-in record of batch ${batch} as published now.`];
+}
+
 /**
  * Check a proof. `proof` is a proof id, a proof link or the proof object itself.
  * options.expect: the result the API gave you; one more check confirms it is what the proof produces.
  * options.timestamp: false skips the Bitcoin timestamp check, the only one that contacts a server
  * other than the site. options.explorer is the block explorer it asks (an Esplora-style API).
+ * options.chain: false skips the check that the next batch carries this batch's fingerprint.
  * Resolves to a Report; report.ok is true only when every counted check passed.
  */
-export async function verify(proof, { baseUrl = SITE, fetch: f = globalThis.fetch, expect, timestamp = true, explorer = EXPLORER } = {}) {
+export async function verify(proof, { baseUrl = SITE, fetch: f = globalThis.fetch, expect, timestamp = true, explorer = EXPLORER, chain = true } = {}) {
   const base = baseUrl.replace(/\/+$/, '');
   const stamped = new Map();       // batch -> the raw bytes of its lock-in record, for the timestamp check
   if (typeof proof !== 'object' || proof === null) proof = await fetchProof(proof, { baseUrl: base, fetch: f });
@@ -286,6 +353,12 @@ export async function verify(proof, { baseUrl = SITE, fetch: f = globalThis.fetc
     for (const [batch, record] of stamped) {
       const [state, detail] = await timestampCheck(batch, record, { base, f, explorer: explorer.replace(/\/+$/, '') });
       add('timestamp', state, detail);
+    }
+  }
+  if (chain) {
+    for (const [batch, record] of stamped) {
+      const [state, detail] = await chainCheck(batch, record, { base, f });
+      add('chain', state, detail);
     }
   }
   return new Report(proof.id, checks);

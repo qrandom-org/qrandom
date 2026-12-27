@@ -89,7 +89,7 @@ console.log(later.status, later.winners, later.proof);
 | `getDraw(drawId)` | one draw; `winners` holds the names once it has run |
 | `draws()` | your draws, newest first |
 | `deleteDraw(drawId)` | deletes a draw; its page keeps a short note that it existed |
-| `replaceWinner(drawId, { place = 1, reason })` | a winner did not claim: the next unused backup takes that place, and the page keeps the first result |
+| `replaceWinner(drawId, { place = 1, reason })` | replaces a winner with the next unused backup. `reason` is required, 3 to 140 characters. The page keeps the first result and shows the reason |
 | `listDraw(drawId)` | puts the draw on the public draws page, for good |
 
 Once a draw has run, `draw.certificate` opens its printable certificate, and `draw.pictures` links four images: `card` (the winners), and `qr`, `wide` and `tall`, which carry a QR code to the draw page.
@@ -111,13 +111,13 @@ console.log(later.entry_count, later.draw);   // draw holds the id and page once
 
 | Method | Result |
 |---|---|
-| `createForm({ title, closesAt, winners = 1, backups = 0, drawAt, label, prizes, mix, show = true, listed })` | the form: `id`, `url`, `status`, `pictures` (`qr`, `wide`, `tall`) and more |
+| `createForm({ title, closesAt, winners = 1, backups = 0, drawAt, label, prizes, mix, show = true, listed, confirmEmail })` | the form: `id`, `url`, `status`, `pictures` (`qr`, `wide`, `tall`) and more |
 | `getForm(formId)` | one form, with its entries; your own forms give a `key` for each entry |
 | `forms()` | your forms, newest first |
 | `removeEntry(formId, key)` | removes one entry from an open form |
 | `cancelForm(formId)` | cancels an open form: entries deleted, no draw |
 
-The draw runs ten minutes after closing unless you pass `drawAt`. No call adds or edits an entry: entrants add themselves, and the host can only remove one. Forms count toward the same 20 a day as draws; an account can keep 20 forms, with up to 5,000 entries each.
+The draw runs ten minutes after closing unless you pass `drawAt`. No call adds or edits an entry: entrants add themselves, and the host can only remove one. Each entrant gets a receipt whose link later says what became of the entry. With `confirmEmail: true` entrants confirm with a code sent by email, one entry per address; the addresses are never public, and your own draw then returns `winner_emails` and `backup_emails`. Forms count toward the same 20 a day as draws; an account can keep 20 forms, with up to 5,000 entries each.
 
 ## Secrets, built on your machine
 
@@ -152,11 +152,14 @@ Proof HGMYGWR76R7L: ok
   [ok] locked in: The fingerprint of block 382 was published at 2026-12-21T01:19:54Z, before the draw at 2026-12-23T22:29:35.647Z.
   [ok] public data: The published block 382 holds these bytes at offset 319.
   [ok] timestamp: The lock-in record of batch 20261221-011954 is in Bitcoin block 981485, mined at 2026-12-24T23:50:10Z.
+  [ok] chain: Batch 20261221-011954 is older than the chain. Its lock-in record is in the list of the 5986 earlier records, and batch 20261227-204402, the first in the chain, carries that list's fingerprint.
 ```
 
 `report.state` is `'ok'`, `'pending'` or `'failed'`. It is `'pending'` while the block of random data behind a fresh result is still in use; it becomes public once used up, usually within 20 minutes, and the same call then resolves to `'ok'`.
 
-The last line is the Bitcoin timestamp of the published fingerprints, which makes the lock-in date more than the service's word. To check it the library reads one block header from a public block explorer (mempool.space), the only request that goes anywhere but qrandom.org. While a timestamp has not reached Bitcoin yet (a few hours after a batch is committed), or the explorer cannot be reached, that check is `'waiting'`: listed, but not counted, so it never changes the state. `verify(id, { timestamp: false })` skips it, and so does `--no-timestamp` on the command line.
+The `timestamp` line is the Bitcoin timestamp of the published fingerprints, which makes the lock-in date more than the service's word. To check it the library reads one block header from a public block explorer (mempool.space), the only request that goes anywhere but qrandom.org. While a timestamp has not reached Bitcoin yet (a few hours after a batch is committed), or the explorer cannot be reached, that check is `'waiting'`: listed, but not counted, so it never changes the state. `verify(id, { timestamp: false })` skips it, and so does `--no-timestamp` on the command line.
+
+The `chain` line checks that the batch committed next carries the fingerprint of this batch's record, so the record cannot be changed or removed without the next one failing to match. It reads only files on qrandom.org. It passes once a later batch seals the record. A batch committed before the records were chained cannot carry a link, so the check looks its record up in one list that holds the fingerprint of every such record; the first chained batch carries the fingerprint of that list. For the newest batch it reports `waiting`, and is not counted, until another batch follows. `chain: false` skips it.
 
 To check any proof by its id or link, with no API key:
 

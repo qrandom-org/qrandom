@@ -7,7 +7,7 @@ Two reference implementations live in this repository: [Python](python/src/qrand
 ## 1. The idea
 
 1. A hardware quantum random number generator produces bytes. They are cut into **blocks** of 65,536 bytes, each with a number (`seq`).
-2. Blocks arrive in **batches**. For each batch the service publishes a **commitment**: the SHA-256 fingerprint of every block in it, with the time of publication. This happens before any byte of the batch can be used.
+2. Blocks arrive in **batches**. For each batch the service publishes a **commitment**: the SHA-256 fingerprint of every block in it, the time of publication and the SHA-256 of the commitment file before it. This happens before any byte of the batch can be used.
 3. A draw reads bytes from a block, in order, never reusing a byte, and turns them into a result with the fixed rules in section 4.
 4. The draw's **proof** records the request, the bytes it used and where they sit.
 5. When a block is used up it is **published** in full.
@@ -23,6 +23,10 @@ All addresses are under `https://www.qrandom.org`. None needs a key.
 | A proof | `GET /api/proof?id=<ID>` |
 | A batch's commitment | `GET /data/commit/<batch>.json` |
 | Its outside timestamp | `GET /data/commit/<batch>.ots` |
+| The batches of one day, in order | `GET /data/commit/day/<yyyymmdd>.json` |
+| The days that have batches, and the newest batches | `GET /data/commit/recent.json` |
+| Every batch | `GET /data/commit/index.json` |
+| The fingerprints of the commitments from before the chain | `GET /data/commit/anchor.json` |
 | A published block | `GET /data/blocks/<seq, 10 digits, zero padded>.bin` |
 
 A block that is still in use answers 403 or 404. Blocks are published once used up, usually within 20 minutes.
@@ -73,6 +77,25 @@ A commitment looks like this (only the fields a checker needs are shown):
 ```json
 {"batch": "20261221-011954", "time": "2026-12-21T01:19:54Z",
  "blocks": [{"seq": 367, "sha256": "b149...bdd4"}]}
+```
+
+Newer commitments also carry `prev`, which names the batch before this one and gives the SHA-256 of that batch's commitment file, exactly as published:
+
+```json
+"prev": {"batch": "<id of the batch before>", "sha256": "<SHA-256 of that file, 64 hex digits>"}
+```
+
+Commitments from before the files were chained, such as the one above, have no `prev`. They are sealed by one list, `/data/commit/anchor.json`:
+
+```json
+{"v": 1, "made": "<time>", "through": "<id of the last batch before the chain>", "n": <count>,
+ "files": [["<batch id>", "<SHA-256 of that commitment file as published>"], ...]}
+```
+
+The first chained commitment carries the list's fingerprint beside its `prev`:
+
+```json
+"anchor": {"file": "data/commit/anchor.json", "sha256": "<SHA-256 of the list, 64 hex digits>", "n": <count>, "through": "<same id>"}
 ```
 
 ## 4. The engine, `qr-engine/1`
@@ -133,7 +156,11 @@ A proof passes when all of these hold.
 
 If a block is not published yet, step 5 cannot run for it. The proof is then **pending**, not passed: check again later.
 
-**Outside timestamp.** The `time` in a commitment is the service's own. Each commitment file is also timestamped with [OpenTimestamps](https://opentimestamps.org/), which ties the file's SHA-256 to a Bitcoin block. The proof file sits beside the commitment, with `.ots` in place of `.json`. It starts as a calendar server's promise and is replaced by the finished proof a few hours later. A checker that wants a date that does not rest on the service can verify that file against the commitment file with any OpenTimestamps tool, or follow it in a browser on the [commitments page](https://www.qrandom.org/quantum/commitments/). The site's proof pages run it in the browser too: they hash the commitment file, follow the `.ots` proof and compare its end with the Merkle root of the named block, read from a public block explorer. The libraries run it as a last step named `timestamp`, in the same way: hash the commitment file as served, read the `.ots` proof (it must start from that hash), and compare the value it reaches at its earliest Bitcoin attestation, byte-reversed and written in hex, with the `merkle_root` of the block at that height. When the proof has no Bitcoin attestation yet, or the block cannot be read, the step is **waiting**: it is reported but not counted, and does not change whether the proof passes. A proof that starts from a different hash, or ends in a value the block does not carry, fails. [vectors/timestamp.json](vectors/timestamp.json) holds one published proof with the values a reader should get from it.
+**Outside timestamp.** The `time` in a commitment is the service's own. Each commitment file is also timestamped with [OpenTimestamps](https://opentimestamps.org/), which ties the file's SHA-256 to a Bitcoin block. The proof file sits beside the commitment, with `.ots` in place of `.json`. It starts as a calendar server's promise and is replaced by the finished proof a few hours later. A checker that wants a date that does not rest on the service can verify that file against the commitment file with any OpenTimestamps tool, or follow it in a browser on the [commitments page](https://www.qrandom.org/quantum/commitments/). The site's proof pages run it in the browser too: they hash the commitment file, follow the `.ots` proof and compare its end with the Merkle root of the named block, read from a public block explorer. The libraries run it as a step named `timestamp`, in the same way: hash the commitment file as served, read the `.ots` proof (it must start from that hash), and compare the value it reaches at its earliest Bitcoin attestation, byte-reversed and written in hex, with the `merkle_root` of the block at that height. When the proof has no Bitcoin attestation yet, or the block cannot be read, the step is **waiting**: it is reported but not counted, and does not change whether the proof passes. A proof that starts from a different hash, or ends in a value the block does not carry, fails. [vectors/timestamp.json](vectors/timestamp.json) holds one published proof with the values a reader should get from it.
+
+**Sealed by the next batch.** Take the SHA-256 of the batch's commitment file exactly as served, byte for byte. Find the batch committed after it: the next id in that day's list, or the first id of the next day that has batches. That batch's `prev.batch` must be this batch's id and its `prev.sha256` must equal the hash. Anything else fails. If no later batch exists yet, the batch is not sealed yet; if the later batch has no `prev`, the batch is from before the files were chained: see the next paragraph. A batch that is not sealed yet is not counted as passed or failed. The site's proof pages run this in the browser and the libraries run it as a step named `chain`.
+
+**Sealed by the list of earlier batches.** For a batch from before the chain, fetch `/data/commit/anchor.json` and take its SHA-256, byte for byte. Find the batch committed after the list's `through`; its `anchor.sha256` must equal that hash and its `prev.batch` must be `through`. Then the list's entry for the batch must equal the SHA-256 of the batch's commitment file. A mismatch in either fails. Until the list is published the batch stands on its own timestamp and the step is not counted.
 
 A draw that needs no randomness, such as a pick from a list of one, uses no bytes and has no segments. Steps 4 and 5 then have nothing to check.
 
@@ -178,4 +205,4 @@ A proof stores what the engine produced: numbers and indexes. The developer API 
 
 ## 7. What a proof does and does not show
 
-A passing proof shows that the result follows, by public rules, from bytes that were fixed and fingerprinted before the draw was requested, and that those bytes are in the published stream. It does not by itself show how the bytes were made. For that, see the [live stream and health tests](https://www.qrandom.org/quantum/) and the [statistical test results](https://www.qrandom.org/quantum/tests/).
+A passing proof shows that the result follows, by public rules, from bytes that were fixed and fingerprinted before the draw was requested, and that those bytes are in the published stream. When the batch is sealed, it also shows that the next batch's commitment names this one by its fingerprint. It does not by itself show how the bytes were made. For that, see the [live stream and health tests](https://www.qrandom.org/quantum/) and the [statistical test results](https://www.qrandom.org/quantum/tests/).

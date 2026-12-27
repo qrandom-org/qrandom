@@ -2,6 +2,14 @@
 
 Both packages share one version number.
 
+## 0.5.0
+
+- `verify()` and the command line run a sixth check, `chain`: the batch committed next carries the fingerprint of this batch's record, as the site's proof pages check. It reads only files on qrandom.org. A batch committed before the records were chained is looked up in the published list of earlier records, which the first chained batch carries by its fingerprint. The check reports `waiting`, and is not counted, for the newest batch until another follows it. `chain=False` (Python) or `chain: false` (JavaScript) skips it.
+- `replace_winner()` / `replaceWinner()` now need a `reason` of 3 to 140 characters, which the draw's page shows. The API refuses the call without one, and the libraries raise before sending it.
+- `create_form()` / `createForm()` take `confirm_email` / `confirmEmail`: entrants confirm an email address with a code, and an address enters once. A form's answer carries `confirm_email`.
+- Your own draw from such a form returns `winner_emails` and `backup_emails` once drawn. No other key gets them.
+- [SPEC.md](SPEC.md) describes `prev` in a commitment and how to check it; [openapi.yaml](openapi.yaml) has the new fields.
+
 ## 0.4.1
 
 Documentation only; the code is the same as 0.4.0.

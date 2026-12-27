@@ -8,7 +8,7 @@ export class Report {
   readonly ok: boolean;
   readonly pending: boolean;
   readonly failed: boolean;
-  /** True when a check (the Bitcoin timestamp) is listed but could not be confirmed yet. It is not counted. */
+  /** True when a check (the Bitcoin timestamp, or the link from the next batch) is listed but could not be confirmed yet. It is not counted. */
   readonly waiting: boolean;
   /** The checks that decide the state: every check that is not waiting. */
   readonly counted: Check[];
@@ -34,6 +34,8 @@ export interface VerifyOptions extends FetchOptions {
   timestamp?: boolean;
   /** The Bitcoin block explorer to ask (an Esplora-style API). Default: https://mempool.space */
   explorer?: string;
+  /** false skips the check that the next batch carries the fingerprint of this batch's lock-in record. */
+  chain?: boolean;
 }
 export const EXPLORER: string;
 export function readTimestamp(bytes: Uint8Array | ArrayBuffer): Promise<{ digest: string; bitcoin: { height: number; root: string }[]; pending: string[] }>;
@@ -61,14 +63,14 @@ export interface ScanPictures { qr: string; wide: string; tall: string; card?: s
 export interface EntryForm {
   id: string; url: string; status: 'open' | 'closed' | 'cancelled'; title: string; label: string; entry_count: number;
   closes_at: string; draw_at: string; winner_count: number; backup_count: number; prizes: string[]; mixed: boolean;
-  entries_shown: boolean; listed: boolean; created: string; draw: { id: string; url: string } | null; note: string | null;
+  entries_shown: boolean; listed: boolean; confirm_email: boolean; created: string; draw: { id: string; url: string } | null; note: string | null;
   pictures: ScanPictures; entries?: { key?: string; entry: string }[];
 }
 
 export interface AnnouncedDraw {
   id: string; url: string; status: 'scheduled' | 'drawn' | 'deleted'; title: string | null; entry_count: number; entries_sha256: string;
   winner_count: number; backup_count: number; created: string; draw_at: string; drawn_at: string | null; mixed: boolean; entries_shown: boolean; listed: boolean;
-  winners: string[] | null; backups: string[] | null; prizes?: string[]; proof: { id: string; url: string; json: string } | null;
+  winners: string[] | null; backups: string[] | null; winner_emails?: (string | null)[]; backup_emails?: (string | null)[]; prizes?: string[]; proof: { id: string; url: string; json: string } | null;
   certificate: string | null; pictures: ScanPictures; form?: string; replaced?: { place: number; at: string; reason: string | null }[];
 }
 export interface Usage { limit: number; used: number; left: number; day: string; resets: string; }
@@ -99,9 +101,9 @@ export class QRandom {
   getDraw(drawId: string): Promise<AnnouncedDraw>;
   draws(): Promise<AnnouncedDraw[]>;
   deleteDraw(drawId: string): Promise<AnnouncedDraw>;
-  replaceWinner(drawId: string, options?: { place?: number; reason?: string }): Promise<AnnouncedDraw>;
+  replaceWinner(drawId: string, options: { place?: number; reason: string }): Promise<AnnouncedDraw>;
   listDraw(drawId: string): Promise<AnnouncedDraw>;
-  createForm(options: { title: string; closesAt: Date | string; winners?: number; backups?: number; drawAt?: Date | string; label?: string; prizes?: string[]; mix?: boolean; show?: boolean; listed?: boolean }): Promise<EntryForm>;
+  createForm(options: { title: string; closesAt: Date | string; winners?: number; backups?: number; drawAt?: Date | string; label?: string; prizes?: string[]; mix?: boolean; show?: boolean; listed?: boolean; confirmEmail?: boolean }): Promise<EntryForm>;
   getForm(formId: string): Promise<EntryForm>;
   forms(): Promise<EntryForm[]>;
   cancelForm(formId: string): Promise<EntryForm>;
@@ -114,5 +116,5 @@ export class QRandom {
   privateBytes(options?: { count?: number; format?: ByteFormat }): Promise<Draw<string>>;
   usage(): Promise<Usage>;
   proof(proofId: string): Promise<Proof>;
-  verify(proof: string | Proof, expect?: unknown, options?: Pick<VerifyOptions, 'timestamp' | 'explorer'>): Promise<Report>;
+  verify(proof: string | Proof, expect?: unknown, options?: Pick<VerifyOptions, 'timestamp' | 'explorer' | 'chain'>): Promise<Report>;
 }

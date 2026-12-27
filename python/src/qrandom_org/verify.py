@@ -18,6 +18,15 @@ from a public Bitcoin block explorer. It is "waiting" until the timestamp reache
 Bitcoin (a few hours after the batch is committed) or when the explorer cannot be
 reached. A waiting step is not counted: it never turns a good report into a failed
 or pending one. Pass timestamp=False to skip it.
+
+6. the batch committed next carries the fingerprint of this batch's lock-in record
+   (its "prev" entry), so the record cannot be changed or removed without the next
+   one failing to match.
+
+Step 6 reads only files from the site. It is "waiting", and not counted, for the
+newest batch (nothing follows it yet). A batch committed before the records were
+chained is looked up in the list of earlier records (data/commit/anchor.json), whose
+fingerprint the first chained batch carries. Pass chain=False to skip it.
 """
 import base64
 import datetime as dt
@@ -57,8 +66,8 @@ class Report:
     pending  nothing failed, but the random data is not public yet; check again later
     failed   at least one check failed
 
-    A check in the "waiting" state (the Bitcoin timestamp, before it can be confirmed)
-    is listed but not counted: `counted` holds the checks that decide the state.
+    A check in the "waiting" state (the Bitcoin timestamp before it can be confirmed, or
+    the link from the next batch before there is one) is listed but not counted: `counted` holds the checks that decide the state.
     """
 
     def __init__(self, proof_id, checks):
@@ -220,13 +229,79 @@ def _timestamp_check(batch, record, base, timeout, explorer):
     return OK, "The lock-in record of batch %s is in Bitcoin block %d, whose header carries the value the proof ends in." % (batch, height)
 
 
-def verify(proof, base_url=SITE, timeout=30, expect=None, timestamp=True, explorer=EXPLORER):
+def _next_batch(batch, base, timeout):
+    """The id of the batch committed after this one, None when there is none yet. Read from the published day lists."""
+    def day_list(day):
+        try:
+            return sorted(b["batch"] for b in json.loads(_get("%s/data/commit/day/%s.json" % (base, day), timeout)).get("batches", []))
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 404):
+                return []
+            raise
+    day = batch[:8]
+    here = day_list(day)
+    if batch not in here:
+        return None
+    if here[-1] != batch:
+        return here[here.index(batch) + 1]
+    recent = json.loads(_get("%s/data/commit/recent.json" % base, timeout))
+    later = sorted(d["day"] for d in recent.get("days", []) if d.get("day", "") > day)
+    nxt = day_list(later[0]) if later else []
+    return nxt[0] if nxt else None
+
+
+def _sealed_by_list(batch, record, base, timeout):
+    """A batch from before the chain: its record must be in the list of earlier records that the first chained batch carries."""
+    older = (WAITING, "Batch %s was committed before lock-in records were chained. It rests on its own timestamp." % batch)
+    try:
+        raw = _get("%s/data/commit/anchor.json" % base, timeout)
+        lst = json.loads(raw)
+        first = _next_batch(lst["through"], base, timeout)
+        if first is None:
+            return older
+        head = json.loads(_get("%s/data/commit/%s.json" % (base, first), timeout))
+    except urllib.error.HTTPError as e:
+        if e.code in (403, 404):
+            return older
+        return WAITING, "The list of earlier lock-in records could not be read: the site answered %s." % e.code
+    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as e:
+        return WAITING, "The list of earlier lock-in records could not be read: %s." % e
+    anchor = head.get("anchor")
+    if not anchor:
+        return older
+    if anchor.get("sha256") != hashlib.sha256(raw).hexdigest() or (head.get("prev") or {}).get("batch") != lst["through"]:
+        return FAILED, "The list of earlier lock-in records does not match the fingerprint that batch %s, the first in the chain, carries." % first
+    held = dict((row[0], row[1]) for row in lst.get("files", [])).get(batch)
+    if held == hashlib.sha256(record).hexdigest():
+        return OK, ("Batch %s is older than the chain. Its lock-in record is in the list of the %s earlier records, and batch %s, "
+                    "the first in the chain, carries that list's fingerprint." % (batch, lst.get("n"), first))
+    return FAILED, "The list of earlier lock-in records does not hold the fingerprint of batch %s as published now." % batch
+
+
+def _chain_check(batch, record, base, timeout):
+    """Step 6 for one batch: the next batch's lock-in record must carry this record's SHA-256."""
+    try:
+        nxt = _next_batch(batch, base, timeout)
+        if nxt is None:
+            return WAITING, "No later batch has sealed the lock-in record of batch %s yet. The next batch is committed within minutes." % batch
+        prev = json.loads(_get("%s/data/commit/%s.json" % (base, nxt), timeout)).get("prev")
+    except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError) as e:
+        return WAITING, "The batch after %s could not be read to check the link: %s." % (batch, e)
+    if not prev:
+        return _sealed_by_list(batch, record, base, timeout)
+    if prev.get("batch") == batch and prev.get("sha256") == hashlib.sha256(record).hexdigest():
+        return OK, "The next batch, %s, carries the fingerprint of the lock-in record of batch %s." % (nxt, batch)
+    return FAILED, "The next batch, %s, does not carry the fingerprint of the lock-in record of batch %s as published now." % (nxt, batch)
+
+
+def verify(proof, base_url=SITE, timeout=30, expect=None, timestamp=True, explorer=EXPLORER, chain=True):
     """Check a proof. `proof` is a proof id, a proof link or the proof itself (a dict).
 
     expect: the result you were given by the API. When set, one more check confirms
     that it is what the proof produces.
     timestamp: False skips the Bitcoin timestamp check, the only one that contacts a
     server other than the site. explorer: the block explorer it asks (an Esplora-style API).
+    chain: False skips the check that the next batch carries this batch's fingerprint.
 
     Returns a Report. `report.ok` is True only when every counted check passed.
     """
@@ -309,4 +384,7 @@ def verify(proof, base_url=SITE, timeout=30, expect=None, timestamp=True, explor
     if timestamp:
         for batch, record in stamped.items():
             add("timestamp", *_timestamp_check(batch, record, base, timeout, explorer.rstrip("/")))
+    if chain:
+        for batch, record in stamped.items():
+            add("chain", *_chain_check(batch, record, base, timeout))
     return Report(proof.get("id"), checks)

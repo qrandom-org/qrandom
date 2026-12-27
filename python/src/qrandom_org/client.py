@@ -244,13 +244,14 @@ class QRandom:
         return self._send("DELETE", "%s/api/v1/draws/%s" % (self.base_url, urllib.parse.quote(str(draw_id).strip().rstrip("/").split("/")[-1])))
 
     def replace_winner(self, draw_id, place=1, reason=None):
-        """A winner did not claim: the next unused backup takes that place (1 is the first winner).
+        """Replace a winner: the next unused backup takes that place (1 is the first winner).
 
-        The draw's page keeps the first result, struck through, with the time and your reason.
+        reason is required, 3 to 140 characters, such as "Did not claim the prize in time". The draw's page keeps
+        the first result, struck through, with the time and your reason.
         """
-        body = {"place": int(place)}
-        if reason:
-            body["reason"] = str(reason)
+        if not reason or not str(reason).strip():
+            raise ValueError("replace_winner needs a reason of 3 to 140 characters; the draw's page shows it")
+        body = {"place": int(place), "reason": str(reason)}
         return self._send("POST", "%s/api/v1/draws/%s/replace-winner" % (self.base_url, self._one_id(draw_id)), body)
 
     def list_draw(self, draw_id):
@@ -263,7 +264,7 @@ class QRandom:
         return urllib.parse.quote(text.split("f=")[-1] if "f=" in text else text.split("/")[-1].split("#")[0])
 
     # ---- entry forms: people add themselves from a link or a QR code until the closing time
-    def create_form(self, title, closes_at, winners=1, backups=0, draw_at=None, label=None, prizes=None, mix=None, show=True, listed=False):
+    def create_form(self, title, closes_at, winners=1, backups=0, draw_at=None, label=None, prizes=None, mix=None, show=True, listed=False, confirm_email=False):
         """Open an entry form and return it as a dict: id, url (the page people enter on), pictures (qr, wide, tall), status and more.
 
         closes_at  when entries close: an ISO time or a datetime, a few minutes to three months ahead. The form then shuts by
@@ -273,7 +274,11 @@ class QRandom:
         mix        False turns off mixing in a public random value (on by default when the draw is at least a minute after closing).
         show       False keeps the entry list off the public pages. listed True puts the draw on the public draws page.
 
+        confirm_email  True asks each entrant for an email address and sends it a code to finish the entry; an address
+                   enters once. Addresses are never public. After the draw, get_draw() gives you winner_emails and backup_emails.
+
         Nothing in the API adds or edits an entry: entrants add themselves, and you can only remove one (remove_entry).
+        Each entrant gets a receipt whose link later says what became of the entry.
         """
         iso = lambda t: t.isoformat() if hasattr(t, "isoformat") else str(t)
         body = {"title": title, "closes_at": iso(closes_at), "winners": int(winners), "backups": int(backups), "show": bool(show)}
@@ -287,6 +292,8 @@ class QRandom:
             body["mix"] = bool(mix)
         if listed:
             body["listed"] = True
+        if confirm_email:
+            body["confirm_email"] = True
         return self._send("POST", "%s/api/v1/forms" % self.base_url, body)
 
     def get_form(self, form_id):
@@ -344,6 +351,6 @@ class QRandom:
         """Download a proof by id. Works without an API key."""
         return _verify.fetch_proof(proof_id, self.base_url, self.timeout)
 
-    def verify(self, proof, expect=None, timestamp=True, explorer=_verify.EXPLORER):
+    def verify(self, proof, expect=None, timestamp=True, explorer=_verify.EXPLORER, chain=True):
         """Check a proof (an id, a link or the proof itself). See qrandom_org.verify()."""
-        return _verify.verify(proof, self.base_url, self.timeout, expect=expect, timestamp=timestamp, explorer=explorer)
+        return _verify.verify(proof, self.base_url, self.timeout, expect=expect, timestamp=timestamp, explorer=explorer, chain=chain)

@@ -178,10 +178,13 @@ export class QRandom {
   async draws() { return (await this._send('GET', 'draws')).draws; }
   /** Delete an announced draw. Its page then shows a short note that it existed and was deleted. */
   deleteDraw(drawId) { return this._send('DELETE', `draws/${encodeURIComponent(String(drawId).trim().replace(/\/+$/, '').split('/').pop())}`); }
-  /** A winner did not claim: the next unused backup takes that place (1 is the first winner). The page keeps the first result. */
+  /**
+   * Replace a winner: the next unused backup takes that place (1 is the first winner). reason is required, 3 to 140
+   * characters, such as "Did not claim the prize in time". The page keeps the first result and shows the reason.
+   */
   replaceWinner(drawId, { place = 1, reason } = {}) {
-    const body = { place };
-    if (reason) body.reason = String(reason);
+    if (!reason || !String(reason).trim()) throw new Error("replaceWinner needs a reason of 3 to 140 characters; the draw's page shows it");
+    const body = { place, reason: String(reason) };
     return this._send('POST', `draws/${oneId(drawId)}/replace-winner`, body);
   }
   /** Put a draw on the public draws page. This cannot be undone. */
@@ -193,9 +196,12 @@ export class QRandom {
    * closesAt: when entries close, a few minutes to three months ahead. The form then shuts by itself and its entries become
    * the locked list of an announced draw. drawAt: when that draw runs, the closing time itself or one minute to 30 days
    * after it (ten minutes after when left out). label: the words above the entry box.
+   * confirmEmail: true asks each entrant for an email address and sends it a code to finish the entry; an address enters
+   * once. Addresses are never public. After the draw, getDraw() gives you winner_emails and backup_emails.
    * Nothing in the API adds or edits an entry: entrants add themselves, and you can only remove one (removeEntry).
+   * Each entrant gets a receipt whose link later says what became of the entry.
    */
-  createForm({ title, closesAt, winners = 1, backups = 0, drawAt, label, prizes, mix, show = true, listed = false } = {}) {
+  createForm({ title, closesAt, winners = 1, backups = 0, drawAt, label, prizes, mix, show = true, listed = false, confirmEmail = false } = {}) {
     const iso = t => (t instanceof Date ? t.toISOString() : String(t));
     const body = { title, closes_at: iso(closesAt), winners, backups, show };
     if (drawAt != null) body.draw_at = iso(drawAt);
@@ -203,6 +209,7 @@ export class QRandom {
     if (prizes && prizes.length) body.prizes = [...prizes];
     if (mix != null) body.mix = !!mix;
     if (listed) body.listed = true;
+    if (confirmEmail) body.confirm_email = true;
     return this._send('POST', 'forms', body);
   }
   /** An entry form by id: its status and count, the entries (with a key each when it is yours), and its draw once closed. */

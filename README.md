@@ -47,6 +47,7 @@ Proof HGMYGWR76R7L: ok
   [ok] locked in: The fingerprint of block 382 was published at 2026-12-21T01:19:54Z, before the draw at 2026-12-23T22:29:35.647Z.
   [ok] public data: The published block 382 holds these bytes at offset 319.
   [ok] timestamp: The lock-in record of batch 20261221-011954 is in Bitcoin block 981485, mined at 2026-12-24T23:50:10Z.
+  [ok] chain: Batch 20261221-011954 is older than the chain. Its lock-in record is in the list of the 5986 earlier records, and batch 20261227-204402, the first in the chain, carries that list's fingerprint.
 ```
 
 With Python: `pip install qrandom-org`, then `python -m qrandom_org verify HGMYGWR76R7L`.
@@ -99,14 +100,17 @@ console.log(form.pictures.tall);     // a picture with the QR code, to post or p
 | Read the status, the entry count and the winners | `get_draw`, `get_form` |
 | Get pictures with a QR code: the bare code, a wide one and a tall one | `pictures` in each answer |
 | Get the printable certificate of a finished draw | `certificate` in the draw |
-| Move a backup up when a winner does not claim | `replace_winner` / `replaceWinner` |
+| Replace a winner with the next backup, giving a reason that the page shows | `replace_winner` / `replaceWinner` |
+| Have entrants confirm each entry by email, one entry per address | `confirm_email=True` / `confirmEmail: true` on the form |
 | Remove an entry that breaks your rules, or cancel a form | `remove_entry`, `cancel_form` |
 
-Three things are fixed, so entrants can trust the page:
+Five things are fixed, so entrants can trust the page:
 
 - No call adds or edits an entry on a form. Entrants add themselves, and the host can only remove one.
 - A draw's page says when the same entries were used in another draw, and how many draws the host has made, cancelled and deleted. Running a draw again until a favourite wins shows.
 - A deleted draw keeps its page, with a note in place of the result.
+- Replacing a winner needs a reason, and the page shows it next to the first result.
+- Everyone who enters through a form gets a receipt. Its link later says what became of the entry, including when the host removed it.
 
 A draw set for later mixes in a public random value that does not exist yet, so not even QRandom can know the result early. An account can set up 20 draws and entry forms a day through the API. The [Python](python/README.md#announced-draws) and [JavaScript](js/README.md#announced-draws) pages list every option.
 
@@ -117,10 +121,13 @@ A draw set for later mixes in a public random value that does not exist yet, so 
 3. The block of random data those bytes came from had its fingerprint published before the draw ran, so it could not have been chosen afterwards.
 4. The published block holds those bytes at the place the proof says.
 5. The published fingerprints were timestamped in the Bitcoin blockchain, in a block the tool names.
+6. The batch committed next carries the fingerprint of this batch's record of fingerprints, so the record cannot be changed or removed without the next one failing to match.
 
 Step 5 is what makes the date in step 3 more than the service's word. Each batch of fingerprints is timestamped in the Bitcoin blockchain with OpenTimestamps. The tool hashes the batch's published record, follows its timestamp proof and compares the end of it with the header of the Bitcoin block, which it reads from a public block explorer (mempool.space). That is the only step that contacts a server other than qrandom.org; `--no-timestamp` (or `timestamp=False` / `timestamp: false` in code) skips it. The [commitments page](https://www.qrandom.org/quantum/commitments/) follows any batch to its transaction and block, and each proof page on the site makes the same comparison in the browser.
 
 A timestamp reaches Bitcoin a few hours after a batch is committed. Until then, or when the block explorer cannot be reached, step 5 reports `waiting`. A waiting step is listed but not counted: it never changes `ok` into something else.
+
+Step 6 chains the records together: each new batch's record holds the SHA-256 of the record before it, so the newest Bitcoin timestamp vouches for every linked record behind it. The check reads only files on qrandom.org; `chain=False` / `chain: false` in code skips it. Batches committed before the records were chained cannot carry a link. One list, `data/commit/anchor.json`, holds the SHA-256 of every such record, and the first chained batch carries the SHA-256 of the list, so step 6 looks an older batch up there. For the newest batch nothing follows yet, so step 6 reports `waiting` and is not counted.
 
 A block is published once the service has finished using it, usually within 20 minutes. Until then step 4 reports `pending`, and the report as a whole is `pending` instead of `ok`.
 
