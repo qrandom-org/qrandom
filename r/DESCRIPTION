@@ -1,0 +1,16 @@
+Package: qrandomorg
+Title: Quantum Random Numbers with Proofs Anyone Can Check
+Version: 0.6.0
+Authors@R: person("QRandom", email = "info@qrandom.org", role = c("aut", "cre", "cph"))
+Description: Official client for 'QRandom' <https://www.qrandom.org>: random
+    numbers, samples, shuffles, seeds and study allocations drawn from a quantum
+    random number generator. Every result comes with a public proof, a record of
+    the request and the random bytes it used. This package can check a proof on
+    your own machine, without trusting the service that issued it, and can set
+    the seed of R's random number generator from a draw that can be cited.
+License: MIT + file LICENSE
+URL: https://www.qrandom.org/developers/, https://github.com/qrandom-org/qrandom
+BugReports: https://github.com/qrandom-org/qrandom/issues
+Depends: R (>= 4.0)
+Imports: curl, jsonlite, openssl, stats
+Encoding: UTF-8

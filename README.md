@@ -22,15 +22,17 @@ The [quantum page](https://www.qrandom.org/quantum/) shows the live stream and t
 |---|---|
 | [python](python/) | The official Python library. `pip install qrandom-org`. Python 3.8 or later, no dependencies. |
 | [js](js/) | The official JavaScript library, with types. `npm install qrandom-org`. Node 18 or later and browsers, no dependencies. |
+| [go](go/) | The official Go library. `go get github.com/qrandom-org/qrandom/go`. Go 1.21 or later, no dependencies. |
+| [r](r/) | The official R package, `qrandomorg`, with a seed for `set.seed()` that you can cite and random assignment to study arms. R 4.0 or later. |
 | [examples](examples/) | Plain HTTP calls in curl, PowerShell, Python, JavaScript, Go, C#, PHP, Ruby, Java and Rust, a Google Sheets formula, and five small programs: a giveaway draw, an announced draw, an entry form, a classroom picker and a Discord bot. |
 | [mcp](mcp/) | A connector for AI assistants (an MCP server). Claude and other assistants can draw quantum random numbers with your key and hand back the proof link. One file, no dependencies. |
 | [sheets](sheets/) | A Google Sheets script that adds a QRandom menu: fill cells with random numbers, shuffle rows and pick winners, each with its proof link. |
 | [openapi.yaml](openapi.yaml) | An OpenAPI 3 description of every endpoint, for generating a client in another language or loading into an API tool. |
 | [SPEC.md](SPEC.md) | The proof record, the rules that turn bytes into results, and the checking steps, written out so a verifier can be built in any language. |
-| [vectors](vectors/) | Test cases produced by the code the service runs: 200 for the engine, 16 for turning raw numbers into answers such as a Gaussian value or a study allocation, and one published Bitcoin timestamp. Both libraries are tested against them, so they give the same answer for the same bytes. |
+| [vectors](vectors/) | Test cases produced by the code the service runs: 200 for the engine, 16 for turning raw numbers into answers such as a Gaussian value or a study allocation, and one published Bitcoin timestamp. All four libraries are tested against them, so they give the same answer for the same bytes. |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version. |
 
-Not using Python or JavaScript? The API is plain HTTPS with JSON answers, so start from the [examples](examples/) or the [API documentation](https://www.qrandom.org/developers/), where you can also try each call in the browser.
+Not using Python, JavaScript, Go or R? The API is plain HTTPS with JSON answers, so start from the [examples](examples/) or the [API documentation](https://www.qrandom.org/developers/), where you can also try each call in the browser.
 
 ## Check a proof in one line
 
@@ -50,7 +52,13 @@ Proof HGMYGWR76R7L: ok
   [ok] chain: Batch 20261221-011954 is older than the chain. Its lock-in record is in the list of the 5986 earlier records, and batch 20261227-204402, the first in the chain, carries that list's fingerprint.
 ```
 
-With Python: `pip install qrandom-org`, then `python -m qrandom_org verify HGMYGWR76R7L`.
+The other libraries run the same six checks and print the same report:
+
+| | |
+|---|---|
+| Python | `pip install qrandom-org`, then `python -m qrandom_org verify HGMYGWR76R7L` |
+| Go | `go run github.com/qrandom-org/qrandom/go/cmd/qrandom-org@latest verify HGMYGWR76R7L` |
+| R | `qrandomorg::qr_verify("HGMYGWR76R7L")` |
 
 ## A first call
 
@@ -112,12 +120,12 @@ Five things are fixed, so entrants can trust the page:
 - Replacing a winner needs a reason, and the page shows it next to the first result.
 - Everyone who enters through a form gets a receipt. Its link later says what became of the entry, including when the host removed it.
 
-A draw set for later mixes in a public random value that does not exist yet, so not even QRandom can know the result early. An account can set up 20 draws and entry forms a day through the API. The [Python](python/README.md#announced-draws) and [JavaScript](js/README.md#announced-draws) pages list every option.
+A draw set for later mixes in a public random value that does not exist yet, so not even QRandom can know the result early. An account can set up 20 draws and entry forms a day through the API. The [Python](python/README.md#announced-draws) and [JavaScript](js/README.md#announced-draws) pages list every option, and the [Go](go/README.md#announced-draws) and [R](r/README.md#announced-draws-and-entry-forms) libraries make the same calls.
 
 ## What checking a proof means
 
 1. The random bytes in the proof still match their fingerprint (SHA-256).
-2. Re-running the mapping code on those bytes gives the same result. The mapping code is in this repository: [python](python/src/qrandom_org/engine.py), [js](js/src/engine.js).
+2. Re-running the mapping code on those bytes gives the same result. The mapping code is in this repository: [python](python/src/qrandom_org/engine.py), [js](js/src/engine.js), [go](go/engine.go), [r](r/R/engine.R).
 3. The block of random data those bytes came from had its fingerprint published before the draw ran, so it could not have been chosen afterwards.
 4. The published block holds those bytes at the place the proof says.
 5. The published fingerprints were timestamped in the Bitcoin blockchain, in a block the tool names.

@@ -1,6 +1,13 @@
 # Changelog
 
-Both packages share one version number.
+The libraries share one version number.
+
+## 0.6.0
+
+- New: a [Go library](go/), `github.com/qrandom-org/qrandom/go`. It makes every API call, checks a proof with the same six checks, and has a command-line checker: `go run github.com/qrandom-org/qrandom/go/cmd/qrandom-org@latest verify <id>`. No dependencies outside the standard library.
+- New: an [R package](r/), `qrandomorg`. It makes every API call and checks a proof with the same six checks. `qr_set_seed()` seeds R's random number generator from a draw you can cite, and `qr_assign()` returns the allocation as a data frame.
+- Both are tested against the shared cases in [vectors](vectors/) and give the same answers as the Python and JavaScript libraries, including the same digits for Gaussian values.
+- Python and JavaScript: no changes to the code.
 
 ## 0.5.0
 

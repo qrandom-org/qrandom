@@ -2,7 +2,7 @@
 
 This document says what a QRandom proof contains and how to check one. It is enough to write a verifier in any language. The engine version described here is `qr-engine/1`.
 
-Two reference implementations live in this repository: [Python](python/src/qrandom_org/) and [JavaScript](js/src/). The file [vectors/engine.json](vectors/engine.json) holds 200 test cases for the engine.
+Four implementations live in this repository: [Python](python/src/qrandom_org/), [JavaScript](js/src/), [Go](go/) and [R](r/R/). The file [vectors/engine.json](vectors/engine.json) holds 200 test cases for the engine.
 
 ## 1. The idea
 
@@ -199,7 +199,7 @@ A proof stores what the engine produced: numbers and indexes. The developer API 
 - `cos(2 * pi * b / 2^48)`: `q = b div 2^46`, `t = (b mod 2^46) / 2^46`. If `t > 0.5` then `c = sin((1 - t) * h)` and `s = cos((1 - t) * h)`, else `c = cos(t * h)` and `s = sin(t * h)`, with `h = 1.5707963267948966`. The cosine is `c`, `-s`, `-c` or `s` for `q` = 0, 1, 2, 3.
 - `sin(x)` and `cos(x)` for `x` from 0 to pi / 4: with `x2 = x * x`, run `acc = (acc + 1) * (-x2 / (k * (k - 1)))` starting from `acc = 0`, for `k = 19, 17, ... 3` (sine) or `k = 18, 16, ... 2` (cosine). The sine is `x * (acc + 1)`, the cosine `acc + 1`.
 
-[vectors/shape.json](vectors/shape.json) has worked cases, edge values included. The Python and JavaScript libraries give the same digits on all of them.
+[vectors/shape.json](vectors/shape.json) has worked cases, edge values included. The Python, JavaScript, Go and R libraries give the same digits on all of them.
 
 **Assign.** `ctx.arms` names the arms, `ctx.ratio` holds one whole number per arm and `ctx.block` is the block size. The participants are `ctx.items`, or the numbers 1 to `ctx.n`. Write the arm indexes out by ratio (for arms A and B at 2:1: `0, 0, 1`) and repeat that run to fill a block: these are the block's slots. `result` holds one list per block, a shuffle of `0` to `block - 1`. Participant `p` (counting from 0) is in block `p div block` at place `p mod block`, and gets the arm in slot `result[p div block][p mod block]`. A last block that is not full leaves its remaining places unused. The answer is `{"assignments": [[participant, arm], ...], "counts": {arm: how many}}`.
 

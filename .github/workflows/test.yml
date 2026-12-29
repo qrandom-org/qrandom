@@ -44,3 +44,44 @@ jobs:
       - name: Check a real proof
         working-directory: js
         run: node bin/qrandom-org.js verify HGMYGWR76R7L
+
+  go:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ["1.21", "stable"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go-version }}
+          cache: false
+      - name: Unit tests
+        working-directory: go
+        run: go vet ./... && go test ./...
+      - name: Check a real proof
+        working-directory: go
+        run: go run ./cmd/qrandom-org verify HGMYGWR76R7L
+
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: r
+          extra-packages: any::rcmdcheck
+      - name: The test cases are the shared ones
+        run: for f in engine shape timestamp; do cmp vectors/$f.json r/tests/vectors/$f.json; done
+      - name: Package check
+        working-directory: r
+        run: Rscript -e 'rcmdcheck::rcmdcheck(args = "--no-manual", error_on = "warning")'
+      - name: Check a real proof
+        working-directory: r
+        run: |
+          R CMD INSTALL .
+          Rscript -e 'r <- qrandomorg::qr_verify("HGMYGWR76R7L"); print(r); quit(status = if (r$ok) 0 else 1)'

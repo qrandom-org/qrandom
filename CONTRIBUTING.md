@@ -13,9 +13,11 @@ For anything about security, follow [SECURITY.md](SECURITY.md) instead of openin
 1. Run the tests before you send it.
    - Python: `cd python && pip install -e . && python -m unittest discover -s tests`
    - JavaScript: `cd js && npm test`
-2. Keep both libraries in step. A new call or option goes into Python and JavaScript together, and into `openapi.yaml`.
-3. Neither library has dependencies. Please keep it that way. The same goes for the connectors in `mcp/` and `sheets/`, which are one file each.
-4. The rules that turn bytes into results are fixed by [SPEC.md](SPEC.md) and checked against [vectors/engine.json](vectors/engine.json) and [vectors/shape.json](vectors/shape.json). A change there has to match what the service runs, so open an issue first.
+   - Go: `cd go && go test ./...`
+   - R: `R CMD build r && R CMD check qrandomorg_*.tar.gz`
+2. Keep the libraries in step. A new call or option goes into Python, JavaScript, Go and R together, and into `openapi.yaml`.
+3. The Python, JavaScript and Go libraries have no dependencies, and the R package uses three (`curl`, `jsonlite`, `openssl`). Please keep it that way. The same goes for the connectors in `mcp/` and `sheets/`, which are one file each.
+4. The rules that turn bytes into results are fixed by [SPEC.md](SPEC.md) and checked against [vectors/engine.json](vectors/engine.json) and [vectors/shape.json](vectors/shape.json). The R package tests against copies in `r/tests/vectors/`, which must stay identical to `vectors/`. A change there has to match what the service runs, so open an issue first.
 
 ## New examples
 
