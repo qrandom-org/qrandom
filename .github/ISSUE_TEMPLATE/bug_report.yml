@@ -9,6 +9,8 @@ body:
       options:
         - Python library
         - JavaScript library
+        - Go library
+        - R package
         - An example
         - OpenAPI file
         - Proof spec or test cases
@@ -19,7 +21,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: The library version, and your Python or Node version.
+      description: The library version, and your Python, Node, Go or R version.
   - type: textarea
     id: what
     attributes:

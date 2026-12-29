@@ -4,7 +4,7 @@ Every example reads your API key from the `QRANDOM_KEY` environment variable. Ge
 
 ## Plain HTTP calls
 
-Almost every call is an ordinary GET request, so any language with an HTTP client can use it. These call it directly, with no package. Announced draws and entry forms are the exception: they send a JSON body, and the last row shows how.
+Almost every call is an ordinary GET request, so any language with an HTTP client can use it. These call it directly, with no package. Python, JavaScript, Go and R also have a [library](../README.md#what-is-in-this-repository) that makes the calls for you and checks proofs. Announced draws and entry forms are the exception: they send a JSON body, and the last row shows how.
 
 | Language | File |
 |---|---|

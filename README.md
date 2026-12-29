@@ -3,6 +3,7 @@
 [![Tests](https://github.com/qrandom-org/qrandom/actions/workflows/test.yml/badge.svg)](https://github.com/qrandom-org/qrandom/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/qrandom-org)](https://pypi.org/project/qrandom-org/)
 [![npm](https://img.shields.io/npm/v/qrandom-org)](https://www.npmjs.com/package/qrandom-org)
+[![Go Reference](https://pkg.go.dev/badge/github.com/qrandom-org/qrandom/go.svg)](https://pkg.go.dev/github.com/qrandom-org/qrandom/go)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 Everything you need to use the [QRandom](https://www.qrandom.org) API from your own code: random numbers, dice, cards, picks, shuffles, strings, UUIDs, seeds and study allocations drawn from a quantum random number generator, and giveaways run on a public page that anyone can check.
